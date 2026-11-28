@@ -182,6 +182,13 @@ class KeysWindow(Adw.ApplicationWindow):
             return
         AddDialog(self.entries, self._save_add).present(self)
 
+    def _error(self, heading: str, body: str) -> None:
+        """Failure notice that stays visible above an open dialog (toasts sit underneath it)."""
+        alert = Adw.AlertDialog(heading=heading, body=body)
+        alert.add_response("ok", "OK")
+        alert.set_close_response("ok")
+        alert.present(self)
+
     def _fresh(self, entry: Entry) -> tuple[Optional[Entry], Optional[str]]:
         """Reload, then return the shortcut as it is now and why it can't be changed (None if it can)."""
         self.reload()
@@ -195,49 +202,60 @@ class KeysWindow(Adw.ApplicationWindow):
         return f"{accel_to_display(c.accel)} is used by {_q(c.other.description)} (locked)"
 
     # -- saving -------------------------------------------------------------
+    # A "build" reloads and re-validates, then returns (refusal, check, apply): a refusal
+    # reason (shortcut gone/locked), or the fresh SaveCheck and the write to run.
     def _save_edit(self, dialog, entry: Entry, accels: list[str], name, command) -> None:
-        current, reason = self._fresh(entry)
+        def build():
+            current, reason = self._fresh(entry)
+            if reason:
+                return reason, None, None
+            check = check_all(self.entries, current, accels)
+            if current.source == "custom":
+                def apply():
+                    self.writer.update_custom(current, name, command, accels[0] if accels else "")
+            else:
+                def apply():
+                    self.writer.set_accels(current, accels)
+            return None, check, apply
+        self._write(dialog, build, f"Saved {_q(name or entry.description)}")
+
+    def _save_add(self, dialog, name: str, command: str, accel: str) -> None:
+        def build():
+            self.reload()
+            if self.tiling_on:
+                return ADD_DELETE_LOCK, None, None
+            return None, check_all(self.entries, None, [accel]), lambda: self.writer.add_custom(name, command, accel)
+        self._write(dialog, build, f"Added {_q(name)}")
+
+    def _write(self, dialog, build: Callable[[], tuple], done: str) -> None:
+        reason, check, apply = build()
         if reason:
             self._toast(reason)
             dialog.force_close()
             return
-        check = check_all(self.entries, current, accels)
         if check.blocked:
-            self._toast(self._blocked_text(check))
+            self._error("Not saved", self._blocked_text(check))
             return
-        if current.source == "custom":
-            def apply():
-                self.writer.update_custom(current, name, command, accels[0] if accels else "")
-        else:
-            def apply():
-                self.writer.set_accels(current, accels)
-        self._write(dialog, check, apply, f"Saved {_q(name or current.description)}")
-
-    def _save_add(self, dialog, name: str, command: str, accel: str) -> None:
-        self.reload()
-        if self.tiling_on:
-            self._toast(ADD_DELETE_LOCK)
-            dialog.force_close()
-            return
-        check = check_all(self.entries, None, [accel])
-        if check.blocked:
-            self._toast(self._blocked_text(check))
-            return
-        self._write(dialog, check, lambda: self.writer.add_custom(name, command, accel), f"Added {_q(name)}")
-
-    def _write(self, dialog, check: SaveCheck, apply: Callable[[], object], done: str) -> None:
+        shown = {c.other.ident for c in check.takeovers}
         if check.warnings:
             done += " — clashes with a tiling key"
 
         def run():
+            nonlocal check, apply
+            if check.takeovers:  # the answer may be late: validate against what is on disk now
+                reason, check, apply = build()
+                if reason or check.blocked or {c.other.ident for c in check.takeovers} != shown:
+                    self._error("Not saved", reason or "The shortcuts changed while you were deciding. "
+                                "Nothing was written; please try again.")
+                    return
             try:
                 if check.takeovers:
                     self.writer.take_over(list(check.takeovers), apply)
                 else:
                     apply()
-            except WriteError as exc:
+            except Exception as exc:  # noqa: BLE001 - nothing may escape a signal handler silently
                 self.reload()
-                self._toast(f"Not saved: {exc}")
+                self._error("Not saved", str(exc))
                 return
             dialog.force_close()
             self.reload()
@@ -260,31 +278,21 @@ class KeysWindow(Adw.ApplicationWindow):
 
     def _reset(self, dialog, entry: Entry) -> None:
         self._confirm(f"Reset {_q(entry.description)}?", "It goes back to GNOME's default keys.", "Reset",
-                      lambda: self._act(dialog, entry, False, self.writer.reset,
-                                        f"Reset {_q(entry.description)}"))
+                      lambda: self._act(dialog, entry, False, "reset", f"Reset {_q(entry.description)}"))
 
     def _delete(self, dialog, entry: Entry) -> None:
         self._confirm(f"Delete {_q(entry.description)}?", "This custom shortcut will be removed.", "Delete",
-                      lambda: self._act(dialog, entry, True, self.writer.delete_custom,
-                                        f"Deleted {_q(entry.description)}"))
+                      lambda: self._act(dialog, entry, True, "delete_custom", f"Deleted {_q(entry.description)}"))
 
-    def _act(self, dialog, entry: Entry, deleting: bool, action: Callable[[Entry], object], done: str) -> None:
-        current, reason = self._fresh(entry)
-        if reason is None and deleting and self.tiling_on:
-            reason = ADD_DELETE_LOCK
-        if reason:
-            self._toast(reason)
-            dialog.force_close()
-            return
-        try:
-            action(current)
-        except WriteError as exc:
-            self.reload()
-            self._toast(f"Not saved: {exc}")
-            return
-        dialog.force_close()
-        self.reload()
-        self._toast(done)
+    def _act(self, dialog, entry: Entry, deleting: bool, method: str, done: str) -> None:
+        def build():
+            current, reason = self._fresh(entry)
+            if reason is None and deleting and self.tiling_on:
+                reason = ADD_DELETE_LOCK
+            if reason:
+                return reason, None, None
+            return None, SaveCheck((), (), ()), lambda: getattr(self.writer, method)(current)
+        self._write(dialog, build, done)
 
     def _confirm(self, heading: str, body: str, label: str, then: Callable[[], None]) -> None:
         alert = Adw.AlertDialog(heading=heading, body=body)
