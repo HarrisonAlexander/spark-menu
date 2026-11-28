@@ -76,9 +76,10 @@ def _list_recursively(run: Runner, schema: str, schemadir: Optional[str] = None)
     if out is None:
         return None
     values: dict[str, object] = {}
+    bare = schema.split(":", 1)[0]
     for line in out.splitlines():
         parts = line.split(" ", 2)
-        if len(parts) != 3 or parts[0] != schema:
+        if len(parts) != 3 or parts[0] != bare:
             continue
         values[parts[1]] = parse_value(parts[2])
     return values
@@ -94,6 +95,8 @@ def _custom(run: Runner, paths: list) -> list[Raw]:
             print(f"spark-menu: could not read custom shortcut {path}", file=sys.stderr)
             continue
         binding = values.get("binding")
+        if binding is None:
+            print(f"spark-menu: custom shortcut {path} has no binding", file=sys.stderr)
         accels = _clean([binding]) if isinstance(binding, str) else ()
         raws.append(Raw("custom", path, accels,
                         name=str(values.get("name") or path), command=str(values.get("command") or "")))

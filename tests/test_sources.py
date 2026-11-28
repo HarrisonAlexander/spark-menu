@@ -12,7 +12,8 @@ CUSTOM_PATH = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/
 
 def lr(schema, *lines, schemadir=None):
     args = (["--schemadir", schemadir] if schemadir else []) + ["list-recursively", schema]
-    return tuple(args), "\n".join(f"{schema} {line}" for line in lines)
+    bare = schema.split(":", 1)[0]
+    return tuple(args), "\n".join(f"{bare} {line}" for line in lines)
 
 
 def base_table():
@@ -104,3 +105,13 @@ def test_tiling_active(tmp_path):
     state.write_text("")
     assert tiling_active(fake_runner(enabled), str(state)) is True
     assert tiling_active(fake_runner(disabled), str(state)) is False
+
+
+def test_custom_without_binding_warns(capsys):
+    table = base_table()
+    table.update([lr(f"{sources.CUSTOM_SCHEMA}:{CUSTOM_PATH}",
+                     "name 'Voxtype dictation'", "command 'voxtype toggle'")])
+    raws, _ = read_all(fake_runner(table))
+    custom = [r for r in raws if r.source == "custom"]
+    assert custom == [Raw("custom", CUSTOM_PATH, (), name="Voxtype dictation", command="voxtype toggle")]
+    assert f"spark-menu: custom shortcut {CUSTOM_PATH} has no binding" in capsys.readouterr().err
