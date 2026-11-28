@@ -13,7 +13,7 @@ from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from ..keymap.conflicts import SaveCheck, check_all  # noqa: E402
 from ..keymap.locks import ADD_DELETE_LOCK  # noqa: E402
-from ..keymap.model import Entry, accel_to_display, filter_entries, group_entries, load  # noqa: E402
+from ..keymap.model import Entry, accel_to_display, filter_entries, group_entries, load, restore_pending  # noqa: E402
 from ..keymap.writer import WriteError, Writer  # noqa: E402
 from .editor import AddDialog, EditDialog  # noqa: E402
 
@@ -60,6 +60,7 @@ class KeysWindow(Adw.ApplicationWindow):
         self.entries: list[Entry] = []
         self.notes: list[str] = []
         self.tiling_on = False
+        self.restore_pending = False
         self.writer = Writer()
         self._groups: list[Adw.PreferencesGroup] = []
 
@@ -107,13 +108,14 @@ class KeysWindow(Adw.ApplicationWindow):
     # -- loading and showing ----------------------------------------------
     def reload(self) -> None:
         self.entries, self.notes, self.tiling_on = load()
+        self.restore_pending = restore_pending()  # omarchy-tiling `off` will restore its snapshot
         self.status.set_label(f"Tiling: {'ON' if self.tiling_on else 'OFF'}")
         if self.tiling_on:
             self.status.remove_css_class("dim-label")
         else:
             self.status.add_css_class("dim-label")
-        self.add_btn.set_sensitive(not self.tiling_on)
-        self.add_btn.set_tooltip_text(ADD_DELETE_LOCK if self.tiling_on else "Add shortcut")
+        self.add_btn.set_sensitive(not self.restore_pending)
+        self.add_btn.set_tooltip_text(ADD_DELETE_LOCK if self.restore_pending else "Add shortcut")
         self.notes_label.set_label("\n".join(self.notes))
         self.notes_label.set_visible(bool(self.notes))
         self._render()
@@ -174,10 +176,10 @@ class KeysWindow(Adw.ApplicationWindow):
         self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=4))
 
     def _open_edit(self, entry: Entry) -> None:
-        EditDialog(entry, self.entries, self.tiling_on, self._save_edit, self._reset, self._delete).present(self)
+        EditDialog(entry, self.entries, self.restore_pending, self._save_edit, self._reset, self._delete).present(self)
 
     def _open_add(self) -> None:
-        if self.tiling_on:
+        if self.restore_pending:
             self._toast(ADD_DELETE_LOCK)
             return
         AddDialog(self.entries, self._save_add).present(self)
@@ -194,7 +196,7 @@ class KeysWindow(Adw.ApplicationWindow):
         self.reload()
         current = next((e for e in self.entries if e.ident == entry.ident), None)
         if current is None:
-            return None, "That shortcut no longer exists"
+            return None, "Couldn't find that shortcut in the current settings"
         return current, current.lock
 
     def _blocked_text(self, check: SaveCheck) -> str:
@@ -222,7 +224,7 @@ class KeysWindow(Adw.ApplicationWindow):
     def _save_add(self, dialog, name: str, command: str, accel: str) -> None:
         def build():
             self.reload()
-            if self.tiling_on:
+            if self.restore_pending:
                 return ADD_DELETE_LOCK, None, None
             return None, check_all(self.entries, None, [accel]), lambda: self.writer.add_custom(name, command, accel)
         self._write(dialog, build, f"Added {_q(name)}")
@@ -277,17 +279,19 @@ class KeysWindow(Adw.ApplicationWindow):
         alert.present(self)
 
     def _reset(self, dialog, entry: Entry) -> None:
+        dialog.editor.stop_capture()
         self._confirm(f"Reset {_q(entry.description)}?", "It goes back to GNOME's default keys.", "Reset",
                       lambda: self._act(dialog, entry, False, "reset", f"Reset {_q(entry.description)}"))
 
     def _delete(self, dialog, entry: Entry) -> None:
+        dialog.editor.stop_capture()
         self._confirm(f"Delete {_q(entry.description)}?", "This custom shortcut will be removed.", "Delete",
                       lambda: self._act(dialog, entry, True, "delete_custom", f"Deleted {_q(entry.description)}"))
 
     def _act(self, dialog, entry: Entry, deleting: bool, method: str, done: str) -> None:
         def build():
             current, reason = self._fresh(entry)
-            if reason is None and deleting and self.tiling_on:
+            if reason is None and deleting and self.restore_pending:
                 reason = ADD_DELETE_LOCK
             if reason:
                 return reason, None, None

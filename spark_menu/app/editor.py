@@ -11,7 +11,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
-from ..keymap.accel import normalize, parse_typed  # noqa: E402
+from ..keymap.accel import is_bindable, normalize, parse_typed  # noqa: E402
 from ..keymap.conflicts import SaveCheck, check_all  # noqa: E402
 from ..keymap.locks import ADD_DELETE_LOCK  # noqa: E402
 from ..keymap.model import Entry, accel_to_display  # noqa: E402
@@ -121,6 +121,7 @@ class ComboEditor(Gtk.Box):
 
     def _clear(self) -> None:
         self.stop_capture()
+        self.typed.set_text("")
         self._replace([])
 
     @property
@@ -146,6 +147,9 @@ class ComboEditor(Gtk.Box):
         accel = accel_from_key(self.get_display(), keyval, keycode, state)
         if accel is None:
             return True  # bare modifier: keep listening
+        if not is_bindable(accel):
+            self.capture_label.set_label("Add Super, Ctrl or Alt — a key on its own would stop typing it.")
+            return True
         mode = self.mode
         self.stop_capture()
         self._take(accel, mode)
