@@ -1,0 +1,46 @@
+"""Commands the launcher runs, and where to find them. No GTK, no Gio."""
+
+from __future__ import annotations
+
+import os
+import shutil
+from dataclasses import dataclass
+from typing import Callable, Optional
+
+LOCAL_BIN = os.path.expanduser("~/.local/bin")
+
+
+def resolve(name: str, which: Callable[[str], Optional[str]] = shutil.which, local_bin: str = LOCAL_BIN,
+            exists: Callable[[str], bool] = os.path.exists) -> Optional[str]:
+    """Full path of a command: PATH first, then ~/.local/bin (SUPER+SPACE may run with a short PATH)."""
+    found = which(name)
+    if found:
+        return found
+    candidate = os.path.join(local_bin, name)
+    return candidate if exists(candidate) else None
+
+
+@dataclass(frozen=True)
+class Commands:
+    spark_menu: str
+    omarchy_tiling: Optional[str]
+
+    @property
+    def keys(self) -> tuple[str, str]:
+        return (self.spark_menu, "keys")
+
+    def tiling(self, verb: str) -> tuple:
+        return (self.omarchy_tiling, verb)
+
+
+def find_commands(which: Callable[[str], Optional[str]] = shutil.which, local_bin: str = LOCAL_BIN,
+                  exists: Callable[[str], bool] = os.path.exists) -> Commands:
+    spark = resolve("spark-menu", which, local_bin, exists) or "spark-menu"
+    return Commands(spark, resolve("omarchy-tiling", which, local_bin, exists))
+
+
+def tiling_state(cmds: Commands, active: Callable[[], bool], forge_installed: bool) -> Optional[bool]:
+    """None = hide the Tiling menu; otherwise whether tiling is ON."""
+    if cmds.omarchy_tiling is None or not forge_installed:
+        return None
+    return active()
