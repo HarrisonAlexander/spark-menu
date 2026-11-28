@@ -30,6 +30,8 @@ class EnterGate:
         ok = not self._need_release
         if ok and min_delay and self._shown_at is not None:
             ok = self._clock() - self._shown_at >= min_delay
+        if not ok:
+            self._need_release = True  # a rejected press must come up before Enter counts
         self.held = True
         return ok
 

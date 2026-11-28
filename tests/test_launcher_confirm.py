@@ -71,3 +71,16 @@ def test_normal_enter_without_shown_acts():
     assert gate.press() is True
     gate.release()
     assert gate.press() is True
+
+
+def test_enter_held_from_inside_the_delay_never_fires():
+    gate, clock = make()
+    gate.shown()                       # opened by mouse, Enter not held
+    clock.t += 0.1
+    assert gate.press(CONFIRM_DELAY) is False   # too soon
+    for _ in range(30):                # keep holding: auto-repeat past the delay
+        clock.t += 0.03
+        assert gate.press(CONFIRM_DELAY) is False
+    gate.release()
+    clock.t += 0.05
+    assert gate.press(CONFIRM_DELAY) is True

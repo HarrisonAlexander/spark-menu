@@ -92,7 +92,7 @@ Esc in the confirm returns to the list (does not close the launcher).
 - Apps: launched with `Gio.AppInfo.launch`; then the launcher quits.
 - Actions: spawned detached. For `omarchy-tiling on|off`, the process waits
   for the command to finish; on non-zero exit it runs
-  `notify-send "Spark Menu" "<command> failed: <last stderr line>"`, then quits.
+  `notify-send "Spark Menu" "<command> failed: <first stderr line>"`, then quits.
   Other actions quit right after spawning.
 - Spawn failure (command missing, app launch error) → `notify-send` with the error.
 
