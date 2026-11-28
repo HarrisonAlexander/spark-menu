@@ -1,13 +1,14 @@
 # Spark Menu
 
-Keyboard-driven menu for the DGX Spark's GNOME desktop, after Omarchy's
-`SUPER+K` / `SUPER+SPACE` menus. The `SUPER+K` window lists every live
+Keyboard-driven menus for the DGX Spark's GNOME desktop, after Omarchy's
+`SUPER+K` (keybindings) and `SUPER+SPACE` (launcher) menus. The `SUPER+K` window lists every live
 shortcut (GNOME, Forge tiling, custom, dock), grouped and searchable, and
 lets you change them.
 
     bash install.sh            # ~/.local/bin/spark-menu + SUPER+K (no autostart)
     spark-menu keys            # window   (or SUPER+K, or `omarchy-tiling keys`)
     spark-menu keys --print    # terminal
+    spark-menu launch          # SUPER+SPACE launcher: Apps, Keybindings, Tiling, System
     python3 -m pytest          # tests (needs python3-pytest)
 
 Editing: click a row to set, add, remove, clear or reset its keys (or type
@@ -27,9 +28,13 @@ Scroll Lock and Menu are fine bare.
 Changes apply to your live GNOME settings immediately; **Reset** restores
 GNOME's default for that shortcut.
 
-Layout: `spark_menu/keymap/` reads, checks and writes shortcuts (no GTK);
-`spark_menu/app/` is the GTK4/libadwaita window and dialogs. Specs and plans
-live in `docs/superpowers/`.
+Launcher (`SUPER+SPACE`): type to search every app and action; ↑/↓ and Enter;
+Backspace on an empty search goes back; Esc or a click outside closes it.
+Log out / Reboot / Shut down ask first. `install.sh` moves GNOME's
+keyboard-layout switch off `SUPER+SPACE` (the layout key still works) and
+adds a Forge float rule (`~/.config/forge/config/windows.json`, backup
+`*.pre-spark-menu`) so the launcher is never tiled.
 
-Next: (C) `SUPER+SPACE` launcher.
-Note: GNOME binds `SUPER+SPACE` to keyboard-layout switching today.
+Layout: `spark_menu/keymap/` (shortcuts) and `spark_menu/launcher/` (menu tree,
+search, commands) have no GTK; `spark_menu/app/` holds the windows.
+Specs and plans live in `docs/superpowers/`.
