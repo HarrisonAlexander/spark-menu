@@ -24,6 +24,7 @@ def resolve(name: str, which: Callable[[str], Optional[str]] = shutil.which, loc
 class Commands:
     spark_menu: str
     omarchy_tiling: Optional[str]
+    bluetooth: Optional[str] = None           # ~/.local/bin/bluetooth (JBL speaker toggle)
 
     @property
     def keys(self) -> tuple[str, str]:
@@ -32,11 +33,16 @@ class Commands:
     def tiling(self, verb: str) -> tuple:
         return (self.omarchy_tiling, verb)
 
+    @property
+    def speaker_toggle(self) -> tuple:
+        return (self.bluetooth, "toggle", "jbl")
+
 
 def find_commands(which: Callable[[str], Optional[str]] = shutil.which, local_bin: str = LOCAL_BIN,
                   exists: Callable[[str], bool] = os.path.exists) -> Commands:
     spark = resolve("spark-menu", which, local_bin, exists) or "spark-menu"
-    return Commands(spark, resolve("omarchy-tiling", which, local_bin, exists))
+    return Commands(spark, resolve("omarchy-tiling", which, local_bin, exists),
+                    resolve("bluetooth", which, local_bin, exists))
 
 
 def tiling_state(cmds: Commands, active: Callable[[], bool], forge_installed: bool) -> Optional[bool]:

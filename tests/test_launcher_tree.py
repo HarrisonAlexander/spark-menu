@@ -96,3 +96,24 @@ def test_actions_walks_leaves_depth_first():
     assert ids[3:] == ["keybindings", "tiling.on", "tiling.keys", "system.lock", "system.suspend",
                        "system.logout", "system.reboot", "system.shutdown"]
     assert all(isinstance(i, Item) and i.kind == "action" for i in root.actions())
+
+
+def test_find_commands_finds_bluetooth():
+    cmds = find_commands(which=lambda n: None, local_bin="/lb", exists=lambda p: p in ("/lb/spark-menu", "/lb/bluetooth"))
+    assert cmds.bluetooth == "/lb/bluetooth"
+    assert CMDS.bluetooth is None
+    bt = Commands("/lb/spark-menu", None, "/lb/bluetooth")
+    assert bt.speaker_toggle == ("/lb/bluetooth", "toggle", "jbl")
+
+
+def test_speaker_toggle_item_only_when_bluetooth_command_exists():
+    assert "speaker" not in kids(build_tree(APPS, None, CMDS))
+    root = build_tree(APPS, False, Commands("/lb/spark-menu", "/lb/omarchy-tiling", "/lb/bluetooth"))
+    assert [c.id for c in root.children] == ["apps", "keybindings", "speaker", "tiling", "system"]
+    speaker = kids(root)["speaker"]
+    assert speaker.kind == "action"
+    assert speaker.label == "JBL speaker: connect / disconnect"
+    assert speaker.tag == "SUPER+B"
+    assert speaker.command == ("/lb/bluetooth", "toggle", "jbl")
+    assert speaker.wait is True
+    assert {"bluetooth", "speaker", "jbl", "audio"} <= set(speaker.keywords)

@@ -59,6 +59,10 @@ def build_tree(apps: list[AppData], tiling: Optional[bool], cmds: Commands) -> I
         Item("keybindings", "Keybindings", "action", icon="preferences-desktop-keyboard-shortcuts-symbolic",
              tag="SUPER+K", location="Spark Menu", command=cmds.keys, keywords=("shortcuts", "keys")),
     ]
+    if cmds.bluetooth is not None:
+        top.append(Item("speaker", "JBL speaker: connect / disconnect", "action", icon="audio-speakers-symbolic",
+                        tag="SUPER+B", location="Bluetooth", command=cmds.speaker_toggle, wait=True,
+                        keywords=("bluetooth", "speaker", "jbl", "audio", "toggle")))
     if tiling is not None:
         if tiling:
             toggle = Item("tiling.off", "Turn tiling off", "action", icon="view-restore-symbolic",
