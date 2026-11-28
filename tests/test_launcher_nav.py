@@ -32,8 +32,8 @@ def test_ranking_prefix_then_word_then_substring_then_keyword():
     assert labels(search(root(), "ed")) == ["Profile Editor"]
     # keyword-only match ranks last
     assert labels(search(root(), "browser")) == ["Firefox"]
-    # "re": Reboot starts with it (0); "firefox" contains it (2)
-    assert labels(search(root(), "re")) == ["Reboot", "Firefox"]
+    # "re": Reboot starts with it (0); "firefox" contains it (2); Settings via keyword "preferences" (3)
+    assert labels(search(root(), "re")) == ["Reboot", "Firefox", "Settings"]
 
 
 def test_search_spans_levels_and_skips_groups():
