@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from .catalog import GROUP_ORDER, describe
+from .conflicts import mark_conflicts
 from .locks import SNAPSHOT_FILE, Borrowed, lock_reason, read_borrowed
 from .sources import STATE_FILE, Raw, Runner, gsettings_runner, read_all, tiling_active
 
@@ -102,7 +103,7 @@ def build_entries(raws: list[Raw], tiling_on: bool, borrowed: Borrowed = frozens
             command=raw.command,
         ))
     entries.sort(key=lambda e: (GROUP_ORDER.index(e.group), e.description.lower()))
-    return entries
+    return mark_conflicts(entries)
 
 
 def assigned(entries: list[Entry]) -> list[Entry]:
