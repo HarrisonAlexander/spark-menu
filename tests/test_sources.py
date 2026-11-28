@@ -115,3 +115,21 @@ def test_custom_without_binding_warns(capsys):
     custom = [r for r in raws if r.source == "custom"]
     assert custom == [Raw("custom", CUSTOM_PATH, (), name="Voxtype dictation", command="voxtype toggle")]
     assert f"spark-menu: custom shortcut {CUSTOM_PATH} has no binding" in capsys.readouterr().err
+
+
+def test_dock_owns_super_number_when_hotkeys_on():
+    table = base_table()
+    table.update([lr(SHELL, "toggle-overview ['<Super>s']", "switch-to-application-1 ['<Super>1']")])
+    raws, _ = read_all(fake_runner(table))
+    assert not any(r.source == "shell" and r.key.startswith("switch-to-application-") for r in raws)
+    assert any(r.source == "dock" and r.key == "app-hotkey-1" for r in raws)
+    assert any(r.source == "shell" and r.key == "toggle-overview" for r in raws)
+
+
+def test_shell_app_switch_kept_when_dock_hotkeys_off():
+    table = base_table()
+    table.update([lr(SHELL, "switch-to-application-1 ['<Super>1']"),
+                  lr(DOCK, "hot-keys false", "app-hotkey-1 ['<Super>1']")])
+    raws, _ = read_all(fake_runner(table))
+    assert any(r.source == "shell" and r.key == "switch-to-application-1" for r in raws)
+    assert not any(r.source == "dock" for r in raws)

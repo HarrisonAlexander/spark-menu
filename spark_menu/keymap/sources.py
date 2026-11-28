@@ -125,6 +125,8 @@ def read_all(run: Runner = gsettings_runner) -> tuple[list[Raw], list[str]]:
     if dock is None:
         notes.append("Ubuntu dock settings not found — dock hotkeys not shown")
     elif dock.get("hot-keys") is True:
+        # The dock owns <Super>N; Ubuntu's stock shell binding would be a duplicate row.
+        raws = [r for r in raws if not (r.source == "shell" and r.key.startswith("switch-to-application-"))]
         for key in sorted(dock):
             value = dock[key]
             if key.startswith("app-hotkey-") and isinstance(value, list):
