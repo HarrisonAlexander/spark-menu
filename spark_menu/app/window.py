@@ -35,17 +35,22 @@ CSS = """
 
 
 def _keys_box(entry: Entry) -> Gtk.Box:
-    box = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
+    # One combo per line, right-aligned, so rows with several combos grow
+    # taller instead of wider (a wide suffix squeezes the title to one letter per line).
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4,
+                  valign=Gtk.Align.CENTER, halign=Gtk.Align.END)
     if entry.unassigned:
-        box.append(Gtk.Label(label="Unassigned", css_classes=["dim-label"]))
+        box.append(Gtk.Label(label="Unassigned", css_classes=["dim-label"], halign=Gtk.Align.END))
         return box
     for i, combo in enumerate(entry.display):
+        line = Gtk.Box(spacing=6, halign=Gtk.Align.END)
         if i:
-            box.append(Gtk.Label(label="or", css_classes=["dim-label"]))
+            line.append(Gtk.Label(label="or", css_classes=["dim-label"]))
         for j, part in enumerate(combo.split(" + ")):
             if j:
-                box.append(Gtk.Label(label="+", css_classes=["dim-label"]))
-            box.append(Gtk.Label(label=part, css_classes=["keycap"]))
+                line.append(Gtk.Label(label="+", css_classes=["dim-label"]))
+            line.append(Gtk.Label(label=part, css_classes=["keycap"]))
+        box.append(line)
     return box
 
 
