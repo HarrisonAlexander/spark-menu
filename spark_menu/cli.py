@@ -28,6 +28,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     keys = sub.add_parser("keys", help="show every live keyboard shortcut")
     keys.add_argument("--print", action="store_true", help="print to the terminal instead of opening a window")
+    sub.add_parser("launch", help="open the SUPER+SPACE launcher")
     args = parser.parse_args(argv)
 
     if args.command == "keys":
@@ -45,4 +46,14 @@ def main(argv: Optional[list[str]] = None) -> int:
                   file=sys.stderr)
             return 1
         return run_app()
+    if args.command == "launch":
+        if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+            print("spark-menu: no display; the launcher needs the desktop", file=sys.stderr)
+            return 1
+        try:
+            from .app.launcher import run_launcher
+        except (ImportError, ValueError) as exc:
+            print(f"spark-menu: GTK 4 / libadwaita unavailable ({exc})", file=sys.stderr)
+            return 1
+        return run_launcher()
     return 2

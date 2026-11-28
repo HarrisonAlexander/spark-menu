@@ -1,0 +1,230 @@
+"""The SUPER+SPACE launcher: dimmed full-screen overlay with a centred menu box."""
+
+from __future__ import annotations
+
+import os
+import threading
+import time
+from typing import Optional
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+gi.require_version("Graphene", "1.0")
+
+from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk  # noqa: E402
+
+from ..keymap.sources import FORGE_SCHEMADIR, tiling_active  # noqa: E402
+from ..launcher.actions import find_commands, tiling_state  # noqa: E402
+from ..launcher.items import Item, build_tree  # noqa: E402
+from ..launcher.nav import Nav  # noqa: E402
+from ..launcher.run import notify_send, run_command  # noqa: E402
+from .apps import installed_apps, launch  # noqa: E402
+
+APP_ID = "dev.spark.Launcher"
+
+CSS = """
+window.spark-launcher { background: alpha(black, 0.35); }
+.launcher-box {
+  background: @window_bg_color;
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: 0 8px 32px alpha(black, 0.45);
+}
+.launcher-box list { background: transparent; }
+.launcher-box row { padding: 6px 8px; border-radius: 8px; }
+.launcher-crumb { font-weight: bold; }
+.launcher-confirm { padding: 16px 8px; font-size: 1.1em; }
+"""
+
+
+def _icon(name: str) -> Gtk.Image:
+    image = Gtk.Image(pixel_size=24)
+    if name:
+        try:
+            image.set_from_gicon(Gio.Icon.new_for_string(name))
+            return image
+        except GLib.Error:
+            pass
+    image.set_from_icon_name("application-x-executable")
+    return image
+
+
+class LauncherWindow(Gtk.ApplicationWindow):
+    def __init__(self, app: "LauncherApp"):
+        super().__init__(application=app, decorated=False, title="Spark Menu")
+        self.add_css_class("spark-launcher")
+        self.launcher_app = app
+        self.cmds = find_commands()
+        tiling = tiling_state(self.cmds, tiling_active, os.path.isdir(os.path.dirname(FORGE_SCHEMADIR)))
+        self.nav = Nav(build_tree(installed_apps(), tiling, self.cmds))
+        self.pending: Optional[Item] = None
+        self.opened_at = time.monotonic()
+
+        self.box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, width_request=560,
+                           halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, css_classes=["launcher-box"])
+        self.crumb = Gtk.Label(xalign=0, visible=False, css_classes=["launcher-crumb", "dim-label"])
+        self.search = Gtk.SearchEntry(placeholder_text="Search apps and actions", hexpand=True)
+        self.search.connect("search-changed", lambda *_: self._render())
+        self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE, activate_on_single_click=True)
+        self.list.connect("row-activated", lambda _l, row: self._activate(row.item))
+        scroller = Gtk.ScrolledWindow(child=self.list, propagate_natural_height=True, max_content_height=440,
+                                      hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.confirm = Gtk.Label(wrap=True, xalign=0, visible=False, css_classes=["launcher-confirm"])
+        for widget in (self.crumb, self.search, scroller, self.confirm):
+            self.box.append(widget)
+        self.scroller = scroller
+        self.set_child(self.box)
+
+        keys = Gtk.EventControllerKey()
+        keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", self._on_key)
+        self.add_controller(keys)
+
+        click = Gtk.GestureClick()
+        click.connect("pressed", self._on_click)
+        self.add_controller(click)
+
+        self.connect("notify::is-active", self._on_active_changed)
+        self._render()
+        self.fullscreen()
+
+    # -- display -------------------------------------------------------------
+    def _row(self, item: Item, searching: bool) -> Gtk.ListBoxRow:
+        line = Gtk.Box(spacing=12)
+        line.append(_icon(item.icon))
+        line.append(Gtk.Label(label=item.label, xalign=0, hexpand=True))
+        right = item.location if searching and item.location else item.tag
+        if right:
+            line.append(Gtk.Label(label=right, css_classes=["dim-label"]))
+        if item.kind == "group":
+            line.append(Gtk.Image(icon_name="go-next-symbolic"))
+        row = Gtk.ListBoxRow(child=line)
+        row.item = item
+        return row
+
+    def _render(self) -> None:
+        query = self.search.get_text()
+        self.list.remove_all()
+        for item in self.nav.visible(query):
+            self.list.append(self._row(item, bool(query.strip())))
+        first = self.list.get_row_at_index(0)
+        if first is not None:
+            self.list.select_row(first)
+        title = self.nav.title()
+        self.crumb.set_label(title)
+        self.crumb.set_visible(bool(title) and not query.strip())
+
+    def _move(self, step: int) -> None:
+        row = self.list.get_selected_row()
+        index = (row.get_index() if row else -1) + step
+        target = self.list.get_row_at_index(max(index, 0))
+        if target is not None:
+            self.list.select_row(target)
+            target.grab_focus()
+            self.search.grab_focus_without_selecting()
+
+    # -- input ---------------------------------------------------------------
+    def _on_key(self, _ctrl, keyval, _code, state) -> bool:
+        if self.pending is not None:
+            if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+                item, self.pending = self.pending, None
+                self._run(item)
+            elif keyval == Gdk.KEY_Escape:
+                self._cancel_confirm()
+            return True
+        if keyval == Gdk.KEY_Escape:
+            self.close()
+            return True
+        if keyval in (Gdk.KEY_Down, Gdk.KEY_Up):
+            self._move(1 if keyval == Gdk.KEY_Down else -1)
+            return True
+        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            row = self.list.get_selected_row()
+            if row is not None:
+                self._activate(row.item)
+            return True
+        if keyval == Gdk.KEY_BackSpace and not self.search.get_text() and self.nav.back():
+            self._render()
+            return True
+        return False
+
+    def _on_click(self, _gesture, _n, x, y) -> None:
+        ok, bounds = self.box.compute_bounds(self)
+        point = Graphene.Point()
+        point.init(x, y)
+        if ok and not bounds.contains_point(point):
+            self.close()
+
+    def _on_active_changed(self, *_args) -> None:
+        # Losing focus closes the launcher (ignore the first moment while it maps).
+        if not self.is_active() and time.monotonic() - self.opened_at > 0.5 and self.get_visible():
+            self.close()
+
+    # -- actions -------------------------------------------------------------
+    def _activate(self, item: Item) -> None:
+        if item.kind == "group":
+            self.nav.enter(item)
+            self.search.set_text("")
+            self._render()
+            return
+        if item.confirm:
+            self.pending = item
+            self.confirm.set_label(item.confirm)
+            self.confirm.set_visible(True)
+            self.scroller.set_visible(False)
+            self.search.set_sensitive(False)
+            return
+        self._run(item)
+
+    def _cancel_confirm(self) -> None:
+        self.pending = None
+        self.confirm.set_visible(False)
+        self.scroller.set_visible(True)
+        self.search.set_sensitive(True)
+        self.search.grab_focus()
+
+    def _run(self, item: Item) -> None:
+        app = self.launcher_app
+        self.set_visible(False)
+        if item.app_id:
+            error = launch(item.app_id, self.get_display().get_app_launch_context())
+            if error:
+                notify_send(error)
+            self.destroy()
+            return
+        app.hold()
+
+        def work():
+            try:
+                run_command(item.command, item.wait)
+            finally:
+                GLib.idle_add(app.release)
+
+        threading.Thread(target=work, daemon=False).start()
+        self.destroy()
+
+
+class LauncherApp(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID)
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        provider = Gtk.CssProvider()
+        provider.load_from_string(CSS)
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    def do_activate(self):
+        window = self.props.active_window or next(iter(self.get_windows()), None)
+        if window is not None and window.get_visible():
+            window.close()  # second SUPER+SPACE closes the launcher
+            return
+        LauncherWindow(self).present()
+
+
+def run_launcher() -> int:
+    GLib.set_prgname(APP_ID)
+    return LauncherApp().run([])

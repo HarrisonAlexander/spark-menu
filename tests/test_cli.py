@@ -51,3 +51,12 @@ def test_print_cheatsheet_skips_unassigned():
     print_cheatsheet(entries, [], False, out)
     assert "Close window" in out.getvalue()
     assert "Minimize" not in out.getvalue()
+
+
+def test_launch_without_display_fails_cleanly():
+    import os
+    env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+    proc = subprocess.run([sys.executable, str(ROOT / "bin" / "spark-menu"), "launch"],
+                          capture_output=True, text=True, timeout=30, env=env)
+    assert proc.returncode == 1
+    assert "no display" in proc.stderr
