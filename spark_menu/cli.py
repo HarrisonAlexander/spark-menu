@@ -7,12 +7,12 @@ import os
 import sys
 from typing import Optional, TextIO
 
-from .keymap.model import Entry, group_entries, load
+from .keymap.model import Entry, assigned, group_entries, load
 
 
 def print_cheatsheet(entries: list[Entry], notes: list[str], tiling_on: bool, out: TextIO) -> None:
     print(f"Tiling: {'ON' if tiling_on else 'OFF'}", file=out)
-    for name, items in group_entries(entries):
+    for name, items in group_entries(assigned(entries)):
         print(f"\n== {name} ==", file=out)
         for e in items:
             suffix = "  (tiling off)" if not e.active else ""

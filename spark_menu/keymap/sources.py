@@ -42,6 +42,7 @@ class Raw:
     accels: tuple[str, ...]
     name: Optional[str] = None
     command: Optional[str] = None
+    schema: str = ""
 
 
 def gsettings_runner(args: list[str]) -> Optional[str]:
@@ -99,7 +100,8 @@ def _custom(run: Runner, paths: list) -> list[Raw]:
             print(f"spark-menu: custom shortcut {path} has no binding", file=sys.stderr)
         accels = _clean([binding]) if isinstance(binding, str) else ()
         raws.append(Raw("custom", path, accels,
-                        name=str(values.get("name") or path), command=str(values.get("command") or "")))
+                        name=str(values.get("name") or path), command=str(values.get("command") or ""),
+                        schema=f"{CUSTOM_SCHEMA}:{path}"))
     return raws
 
 
@@ -116,7 +118,7 @@ def read_all(run: Runner = gsettings_runner) -> tuple[list[Raw], list[str]]:
             value = values[key]
             if (source, key) in SKIP or not isinstance(value, list):
                 continue
-            raws.append(Raw(source, key, _clean(value)))
+            raws.append(Raw(source, key, _clean(value), schema=schema))
         if source == "media":
             paths = values.get("custom-keybindings")
             raws.extend(_custom(run, paths if isinstance(paths, list) else []))
@@ -130,7 +132,7 @@ def read_all(run: Runner = gsettings_runner) -> tuple[list[Raw], list[str]]:
         for key in sorted(dock):
             value = dock[key]
             if key.startswith("app-hotkey-") and isinstance(value, list):
-                raws.append(Raw("dock", key, _clean(value)))
+                raws.append(Raw("dock", key, _clean(value), schema=DOCK_SCHEMA))
     return raws, notes
 
 

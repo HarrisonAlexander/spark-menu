@@ -43,3 +43,11 @@ def test_usage_error_exit_code():
     proc = subprocess.run([sys.executable, str(ROOT / "bin" / "spark-menu"), "bogus"],
                           capture_output=True, text=True, timeout=30)
     assert proc.returncode == 2
+
+
+def test_print_cheatsheet_skips_unassigned():
+    entries = build_entries([Raw("wm", "close", ("<Super>w",)), Raw("wm", "minimize", ())], tiling_on=False)
+    out = io.StringIO()
+    print_cheatsheet(entries, [], False, out)
+    assert "Close window" in out.getvalue()
+    assert "Minimize" not in out.getvalue()

@@ -9,7 +9,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
-from ..keymap.model import Entry, filter_entries, group_entries, load  # noqa: E402
+from ..keymap.model import Entry, assigned, filter_entries, group_entries, load  # noqa: E402
 
 APP_ID = "dev.spark.Menu"
 
@@ -99,7 +99,7 @@ class KeysWindow(Adw.ApplicationWindow):
         for group in self._groups:
             self.page.remove(group)
         self._groups = []
-        shown = filter_entries(self.entries, self.search.get_text())
+        shown = filter_entries(assigned(self.entries), self.search.get_text())
         for name, items in group_entries(shown):
             group = Adw.PreferencesGroup(title=name)
             for entry in items:

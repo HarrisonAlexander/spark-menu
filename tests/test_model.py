@@ -1,5 +1,6 @@
+from spark_menu.keymap.locks import BORROWED_LOCK, FORGE_LOCK
 from spark_menu.keymap.model import (
-    Entry, accel_to_display, build_entries, filter_entries, group_entries, load,
+    Entry, accel_to_display, assigned, build_entries, filter_entries, group_entries, load,
 )
 from spark_menu.keymap.sources import Raw
 from tests.fakes import fake_runner
@@ -27,16 +28,19 @@ def test_accel_to_display():
     assert accel_to_display("<Super>space") == "SUPER + SPACE"
 
 
-def test_build_entries_drops_empty_and_keeps_multi_combo():
+def test_build_entries_keeps_unassigned_and_multi_combo():
     raws = [
         Raw("wm", "close", ("<Super>w", "<Alt>F4")),
         Raw("wm", "minimize", ()),
     ]
-    entries = build_entries(raws, tiling_on=True)
-    assert len(entries) == 1
-    assert entries[0].description == "Close window"
-    assert entries[0].display == ("SUPER + W", "ALT + F4")
-    assert entries[0].group == "Windows"
+    entries = {e.key: e for e in build_entries(raws, tiling_on=True)}
+    assert entries["close"].description == "Close window"
+    assert entries["close"].display == ("SUPER + W", "ALT + F4")
+    assert entries["close"].group == "Windows"
+    assert entries["close"].unassigned is False
+    assert entries["minimize"].unassigned is True
+    assert entries["minimize"].display == ()
+    assert [e.key for e in assigned(list(entries.values()))] == ["close"]
 
 
 def test_forge_inactive_when_tiling_off():
@@ -95,3 +99,41 @@ def test_load_end_to_end(tmp_path):
     assert tiling_on is True
     assert [e.description for e in entries] == ["Close window"]
     assert "Forge not installed — tiling shortcuts not shown" in notes
+
+
+WM = "org.gnome.desktop.wm.keybindings"
+FORGE = "org.gnome.shell.extensions.forge.keybindings"
+
+
+def test_build_entries_sets_schema_lock_and_ident():
+    raws = [
+        Raw("wm", "close", ("<Super>w",), schema=WM),
+        Raw("forge", "window-swap-left", ("<Shift><Super>Left",), schema=FORGE),
+        Raw("custom", "/p/vox/", ("<Primary><Shift>d",), name="Vox", command="vox", schema="c:/p/vox/"),
+    ]
+    on = {e.key: e for e in build_entries(raws, tiling_on=True, borrowed=frozenset({(WM, "close")}))}
+    assert on["close"].schema == WM
+    assert on["close"].lock == BORROWED_LOCK and on["close"].editable is False
+    assert on["window-swap-left"].lock == FORGE_LOCK
+    assert on["/p/vox/"].lock is None and on["/p/vox/"].editable is True
+    assert (on["/p/vox/"].name, on["/p/vox/"].command) == ("Vox", "vox")
+    assert on["close"].ident == ("wm", WM, "close")
+    off = {e.key: e for e in build_entries(raws, tiling_on=False, borrowed=frozenset({(WM, "close")}))}
+    assert off["close"].lock is None
+
+
+def test_load_reads_snapshot_only_when_tiling_on(tmp_path):
+    table = {
+        ("list-recursively", WM): f"{WM} close ['<Super>w']",
+        ("get", "org.gnome.shell", "enabled-extensions"): "['forge@jmmaranan.com']",
+    }
+    state = tmp_path / "active"
+    snap = tmp_path / "snap"
+    snap.write_text(f"{WM}\tclose\t['<Alt>F4']\n")
+    entries, _, tiling_on = load(fake_runner(table), str(state), str(snap))
+    assert tiling_on is False and entries[0].lock is None
+    state.write_text("")
+    entries, _, tiling_on = load(fake_runner(table), str(state), str(snap))
+    assert tiling_on is True and entries[0].lock == BORROWED_LOCK
+    entries, _, _ = load(fake_runner(table), str(state), str(tmp_path / "missing"))
+    assert entries[0].lock == BORROWED_LOCK

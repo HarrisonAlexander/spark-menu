@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Optional
 
 from .catalog import GROUP_ORDER, describe
+from .locks import SNAPSHOT_FILE, Borrowed, lock_reason, read_borrowed
 from .sources import STATE_FILE, Raw, Runner, gsettings_runner, read_all, tiling_active
 
 _MODIFIERS = {
@@ -41,6 +43,23 @@ class Entry:
     source: str
     key: str
     active: bool = True
+    schema: str = ""
+    lock: Optional[str] = None          # why it can't be edited now; None = editable
+    clashes: tuple[str, ...] = ()       # descriptions of shortcuts sharing a combo
+    name: Optional[str] = None          # custom shortcuts only
+    command: Optional[str] = None       # custom shortcuts only
+
+    @property
+    def ident(self) -> tuple[str, str, str]:
+        return (self.source, self.schema, self.key)
+
+    @property
+    def unassigned(self) -> bool:
+        return not self.accels
+
+    @property
+    def editable(self) -> bool:
+        return self.lock is None
 
 
 def accel_to_display(accel: str) -> str:
@@ -65,11 +84,9 @@ def accel_to_display(accel: str) -> str:
     return " + ".join([*mods, key])
 
 
-def build_entries(raws: list[Raw], tiling_on: bool) -> list[Entry]:
+def build_entries(raws: list[Raw], tiling_on: bool, borrowed: Borrowed = frozenset()) -> list[Entry]:
     entries = []
     for raw in raws:
-        if not raw.accels:
-            continue
         description, group = describe(raw.source, raw.key, raw.name)
         entries.append(Entry(
             description=description,
@@ -79,9 +96,17 @@ def build_entries(raws: list[Raw], tiling_on: bool) -> list[Entry]:
             source=raw.source,
             key=raw.key,
             active=tiling_on or raw.source != "forge",
+            schema=raw.schema,
+            lock=lock_reason(raw.source, raw.schema, raw.key, tiling_on, borrowed),
+            name=raw.name,
+            command=raw.command,
         ))
     entries.sort(key=lambda e: (GROUP_ORDER.index(e.group), e.description.lower()))
     return entries
+
+
+def assigned(entries: list[Entry]) -> list[Entry]:
+    return [e for e in entries if not e.unassigned]
 
 
 def _haystack(entry: Entry) -> str:
@@ -102,7 +127,9 @@ def group_entries(entries: list[Entry]) -> list[tuple[str, list[Entry]]]:
     return [(name, items) for name, items in grouped.items() if items]
 
 
-def load(run: Runner = gsettings_runner, state_file: str = STATE_FILE) -> tuple[list[Entry], list[str], bool]:
+def load(run: Runner = gsettings_runner, state_file: str = STATE_FILE,
+         snapshot_file: str = SNAPSHOT_FILE) -> tuple[list[Entry], list[str], bool]:
     raws, notes = read_all(run)
     tiling_on = tiling_active(run, state_file)
-    return build_entries(raws, tiling_on), notes, tiling_on
+    borrowed = read_borrowed(snapshot_file) if tiling_on else frozenset()
+    return build_entries(raws, tiling_on, borrowed), notes, tiling_on

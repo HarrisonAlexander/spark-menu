@@ -63,7 +63,8 @@ def test_read_all_custom_bindings():
     raws, _ = read_all(fake_runner(base_table()))
     custom = [r for r in raws if r.source == "custom"]
     assert custom == [
-        Raw("custom", CUSTOM_PATH, ("<Primary><Shift>d",), name="Voxtype dictation", command="voxtype toggle")
+        Raw("custom", CUSTOM_PATH, ("<Primary><Shift>d",), name="Voxtype dictation", command="voxtype toggle",
+            schema=f"{sources.CUSTOM_SCHEMA}:{CUSTOM_PATH}")
     ]
 
 
@@ -113,7 +114,8 @@ def test_custom_without_binding_warns(capsys):
                      "name 'Voxtype dictation'", "command 'voxtype toggle'")])
     raws, _ = read_all(fake_runner(table))
     custom = [r for r in raws if r.source == "custom"]
-    assert custom == [Raw("custom", CUSTOM_PATH, (), name="Voxtype dictation", command="voxtype toggle")]
+    assert custom == [Raw("custom", CUSTOM_PATH, (), name="Voxtype dictation", command="voxtype toggle",
+                          schema=f"{sources.CUSTOM_SCHEMA}:{CUSTOM_PATH}")]
     assert f"spark-menu: custom shortcut {CUSTOM_PATH} has no binding" in capsys.readouterr().err
 
 
@@ -133,3 +135,14 @@ def test_shell_app_switch_kept_when_dock_hotkeys_off():
     raws, _ = read_all(fake_runner(table))
     assert any(r.source == "shell" and r.key == "switch-to-application-1" for r in raws)
     assert not any(r.source == "dock" for r in raws)
+
+
+def test_read_all_records_schemas():
+    raws, _ = read_all(fake_runner(base_table()))
+    by_key = {(r.source, r.key): r for r in raws}
+    assert by_key[("wm", "close")].schema == WM
+    assert by_key[("shell", "toggle-overview")].schema == SHELL
+    assert by_key[("media", "screensaver")].schema == MEDIA
+    assert by_key[("forge", "window-focus-left")].schema == FORGE
+    assert by_key[("dock", "app-hotkey-1")].schema == DOCK
+    assert by_key[("custom", CUSTOM_PATH)].schema == f"{sources.CUSTOM_SCHEMA}:{CUSTOM_PATH}"
