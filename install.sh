@@ -5,6 +5,10 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MEDIA=org.gnome.settings-daemon.plugins.media-keys
 KB_PATH=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/spark-menu-keys/
 
+if [[ -e $HOME/.local/state/omarchy-tiling/active ]]; then
+  echo "warning: Omarchy tiling is ON; its snapshot predates SUPER+K, so \`omarchy-tiling off\` will remove it. Run install.sh again after \`omarchy-tiling off\`." >&2
+fi
+
 chmod +x "$REPO/bin/spark-menu"
 mkdir -p "$HOME/.local/bin"
 ln -sfn "$REPO/bin/spark-menu" "$HOME/.local/bin/spark-menu"

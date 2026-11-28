@@ -43,29 +43,27 @@ class KeysWindow(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application):
         super().__init__(application=app, title="Spark Menu — Keybindings",
                          default_width=900, default_height=700)
-        self.entries, self.notes, self.tiling_on = load()
+        self.entries: list[Entry] = []
+        self.notes: list[str] = []
+        self.tiling_on = False
         self._groups: list[Adw.PreferencesGroup] = []
 
         self.search = Gtk.SearchEntry(
             placeholder_text="Search shortcuts — e.g. swap, super shift, workspace", hexpand=True)
         self.search.connect("search-changed", lambda *_: self._render())
-        self.search.connect("stop-search", lambda *_: self.close())
 
-        status = Gtk.Label(label=f"Tiling: {'ON' if self.tiling_on else 'OFF'}")
-        if not self.tiling_on:
-            status.add_css_class("dim-label")
+        self.status = Gtk.Label()
 
         header = Adw.HeaderBar()
         header.set_title_widget(self.search)
-        header.pack_end(status)
+        header.pack_end(self.status)
 
         self.page = Adw.PreferencesPage(vexpand=True)
         body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         body.append(self.page)
-        if self.notes:
-            notes = Gtk.Label(label="\n".join(self.notes), xalign=0, wrap=True,
-                              css_classes=["dim-label", "caption", "notes"])
-            body.append(notes)
+        self.notes_label = Gtk.Label(xalign=0, wrap=True, visible=False,
+                                     css_classes=["dim-label", "caption", "notes"])
+        body.append(self.notes_label)
 
         view = Adw.ToolbarView()
         view.add_top_bar(header)
@@ -77,8 +75,19 @@ class KeysWindow(Adw.ApplicationWindow):
         keys.connect("key-pressed", self._on_key)
         self.add_controller(keys)
 
-        self._render()
+        self.reload()
         self.search.grab_focus()
+
+    def reload(self) -> None:
+        self.entries, self.notes, self.tiling_on = load()
+        self.status.set_label(f"Tiling: {'ON' if self.tiling_on else 'OFF'}")
+        if self.tiling_on:
+            self.status.remove_css_class("dim-label")
+        else:
+            self.status.add_css_class("dim-label")
+        self.notes_label.set_label("\n".join(self.notes))
+        self.notes_label.set_visible(bool(self.notes))
+        self._render()
 
     def _on_key(self, _ctrl, keyval, _code, _state) -> bool:
         if keyval == Gdk.KEY_Escape:
@@ -120,9 +129,14 @@ class SparkMenuApp(Adw.Application):
             Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
     def do_activate(self):
-        window = self.props.active_window or KeysWindow(self)
+        window = self.props.active_window
+        if window:
+            window.reload()
+        else:
+            window = KeysWindow(self)
         window.present()
 
 
 def run_app() -> int:
+    # argv is not forwarded so `keys` isn't parsed as a GApplication argument.
     return SparkMenuApp().run([])
