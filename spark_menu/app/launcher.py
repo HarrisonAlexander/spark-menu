@@ -17,6 +17,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk  # noqa: E402
 
 from ..keymap.sources import FORGE_SCHEMADIR, tiling_active  # noqa: E402
 from ..launcher.actions import find_commands, tiling_state  # noqa: E402
+from ..launcher.confirm import CONFIRM_DELAY, EnterGate  # noqa: E402
 from ..launcher.items import Item, build_tree  # noqa: E402
 from ..launcher.nav import Nav  # noqa: E402
 from ..launcher.run import notify_send, run_command  # noqa: E402
@@ -61,12 +62,14 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self.nav = Nav(build_tree(installed_apps(), tiling, self.cmds))
         self.pending: Optional[Item] = None
         self.opened_at = time.monotonic()
+        self.gate = EnterGate()
 
         self.box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, width_request=560,
                            halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, css_classes=["launcher-box"])
         self.crumb = Gtk.Label(xalign=0, visible=False, css_classes=["launcher-crumb", "dim-label"])
         self.search = Gtk.SearchEntry(placeholder_text="Search apps and actions", hexpand=True)
         self.search.connect("search-changed", lambda *_: self._render())
+        self.search.set_key_capture_widget(self)
         self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE, activate_on_single_click=True)
         self.list.connect("row-activated", lambda _l, row: self._activate(row.item))
         scroller = Gtk.ScrolledWindow(child=self.list, propagate_natural_height=True, max_content_height=440,
@@ -80,6 +83,7 @@ class LauncherWindow(Gtk.ApplicationWindow):
         keys = Gtk.EventControllerKey()
         keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         keys.connect("key-pressed", self._on_key)
+        keys.connect("key-released", self._on_key_released)
         self.add_controller(keys)
 
         click = Gtk.GestureClick()
@@ -89,6 +93,7 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self.connect("notify::is-active", self._on_active_changed)
         self._render()
         self.fullscreen()
+        self._focus_search()
 
     # -- display -------------------------------------------------------------
     def _row(self, item: Item, searching: bool) -> Gtk.ListBoxRow:
@@ -116,6 +121,10 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self.crumb.set_label(title)
         self.crumb.set_visible(bool(title) and not query.strip())
 
+    def _focus_search(self) -> None:
+        self.search.grab_focus()
+        self.search.set_position(-1)  # caret at end, nothing selected (typing must not replace the text)
+
     def _move(self, step: int) -> None:
         row = self.list.get_selected_row()
         index = (row.get_index() if row else -1) + step
@@ -123,14 +132,20 @@ class LauncherWindow(Gtk.ApplicationWindow):
         if target is not None:
             self.list.select_row(target)
             target.grab_focus()
-            self.search.grab_focus_without_selecting()
+            self._focus_search()
 
     # -- input ---------------------------------------------------------------
+    def _on_key_released(self, _ctrl, keyval, _code, _state) -> None:
+        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            self.gate.release()
+
     def _on_key(self, _ctrl, keyval, _code, state) -> bool:
+        is_enter = keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter)
         if self.pending is not None:
-            if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
-                item, self.pending = self.pending, None
-                self._run(item)
+            if is_enter:
+                if self.gate.press(CONFIRM_DELAY):
+                    item, self.pending = self.pending, None
+                    self._run(item)
             elif keyval == Gdk.KEY_Escape:
                 self._cancel_confirm()
             return True
@@ -140,7 +155,9 @@ class LauncherWindow(Gtk.ApplicationWindow):
         if keyval in (Gdk.KEY_Down, Gdk.KEY_Up):
             self._move(1 if keyval == Gdk.KEY_Down else -1)
             return True
-        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+        if is_enter:
+            if not self.gate.press():
+                return True  # held / repeating since the last level change
             row = self.list.get_selected_row()
             if row is not None:
                 self._activate(row.item)
@@ -168,8 +185,11 @@ class LauncherWindow(Gtk.ApplicationWindow):
             self.nav.enter(item)
             self.search.set_text("")
             self._render()
+            self._focus_search()
+            self.gate.shown()
             return
         if item.confirm:
+            self.gate.shown()
             self.pending = item
             self.confirm.set_label(item.confirm)
             self.confirm.set_visible(True)
@@ -183,7 +203,7 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self.confirm.set_visible(False)
         self.scroller.set_visible(True)
         self.search.set_sensitive(True)
-        self.search.grab_focus()
+        self._focus_search()
 
     def _run(self, item: Item) -> None:
         app = self.launcher_app

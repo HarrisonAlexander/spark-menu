@@ -48,7 +48,7 @@ navigated by keyboard, with search across everything.
 | **Apps ›** | submenu: all apps GNOME would show (`Gio.AppInfo.should_show()`), sorted by name, with icons |
 | **Keybindings** (tag `SUPER+K`) | runs `spark-menu keys` |
 | **Tiling ›** (tag `ON`/`OFF`) | submenu: **Turn tiling on** (`omarchy-tiling on`) when OFF, or **Turn tiling off** (`omarchy-tiling off`) when ON; **Tiling keys** (`spark-menu keys`) |
-| **System ›** | Lock (`loginctl lock-session`), Suspend (`systemctl suspend`), Log out (`gnome-session-quit --logout --no-prompt`, confirm), Reboot (`systemctl reboot`, confirm), Shut down (`systemctl poweroff`, confirm with RustDesk warning) |
+| **System ›** | Lock (`loginctl lock-session`), Suspend (`systemctl suspend`, confirm with RustDesk warning), Log out (`gnome-session-quit --logout --no-prompt`, confirm), Reboot (`systemctl reboot`, confirm), Shut down (`systemctl poweroff`, confirm with RustDesk warning) |
 
 - The Tiling row is omitted when `omarchy-tiling` is not on `PATH`
   (`~/.local/bin/omarchy-tiling`) or Forge is not installed.
@@ -78,9 +78,12 @@ navigated by keyboard, with search across everything.
 
 ### Confirmations
 
-Log out, Reboot and Shut down replace the list with a confirm row inside the
-box: "<Action>? Enter = yes, Esc = no". Shut down adds: "You reach the Spark
-over RustDesk. Once it is off, someone has to press its power button."
+Log out, Suspend, Reboot and Shut down replace the list with a confirm row
+inside the box: "<Action>? Enter = yes, Esc = no". Shut down adds: "You reach
+the Spark over RustDesk. Once it is off, someone has to press its power
+button." Suspend adds a similar warning (someone may have to wake it).
+Enter auto-repeat never confirms: Enter must be released after the confirm (or
+a new level) appears, and a confirm ignores Enter for 250 ms (`EnterGate`).
 Esc in the confirm returns to the list (does not close the launcher).
 
 ### Running

@@ -11,6 +11,8 @@ LOGOUT_CONFIRM = "Log out? Enter = yes, Esc = no."
 REBOOT_CONFIRM = "Reboot the Spark? Enter = yes, Esc = no."
 SHUTDOWN_CONFIRM = ("Shut down the Spark? Enter = yes, Esc = no.\n"
                     "You reach the Spark over RustDesk. Once it is off, someone has to press its power button.")
+SUSPEND_CONFIRM = ("Suspend the Spark? Enter = yes, Esc = no.\n"
+                   "You reach the Spark over RustDesk. While it sleeps, someone may have to wake it at the machine.")
 
 
 @dataclass(frozen=True)
@@ -72,7 +74,7 @@ def build_tree(apps: list[AppData], tiling: Optional[bool], cmds: Commands) -> I
         Item("system.lock", "Lock", "action", icon="system-lock-screen-symbolic", location="System",
              command=("loginctl", "lock-session")),
         Item("system.suspend", "Suspend", "action", icon="weather-clear-night-symbolic", location="System",
-             command=("systemctl", "suspend"), keywords=("sleep",)),
+             command=("systemctl", "suspend"), confirm=SUSPEND_CONFIRM, keywords=("sleep",)),
         Item("system.logout", "Log out", "action", icon="system-log-out-symbolic", location="System",
              command=("gnome-session-quit", "--logout", "--no-prompt"), confirm=LOGOUT_CONFIRM,
              keywords=("sign out",)),

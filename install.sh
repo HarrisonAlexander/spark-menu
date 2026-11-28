@@ -42,6 +42,8 @@ if [[ $current == *"'<Super>space'"* ]]; then
 fi
 
 # Keep Forge from tiling the launcher overlay.
-PYTHONPATH="$REPO" python3 -m spark_menu.launcher.forge_rule
+if [[ -f $HOME/.local/share/gnome-shell/extensions/forge@jmmaranan.com/config/windows.json ]]; then
+  PYTHONPATH="$REPO" python3 -m spark_menu.launcher.forge_rule || echo "warning: Forge float rule not added" >&2
+fi
 
 echo "Installed. SUPER+SPACE opens the launcher; SUPER+K or 'spark-menu keys' opens the keybindings window."

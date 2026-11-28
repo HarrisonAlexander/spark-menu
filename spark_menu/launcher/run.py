@@ -41,6 +41,6 @@ def run_command(argv: tuple, wait: bool, notify: Notify = notify_send, popen=sub
     _out, err = proc.communicate()
     if proc.returncode != 0:
         lines = [line for line in (err or "").splitlines() if line.strip()]
-        notify(f"{label} failed: {lines[-1] if lines else f'exit code {proc.returncode}'}")
+        notify(f"{label} failed: {lines[0].strip() if lines else f'exit code {proc.returncode}'}")
         return False
     return True

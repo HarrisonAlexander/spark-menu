@@ -36,11 +36,11 @@ def test_run_detached_without_wait():
     assert notes == []
 
 
-def test_wait_success_and_failure_notifies_last_stderr_line():
+def test_wait_success_and_failure_notifies_first_stderr_line():
     notes = []
     assert run_command(("/lb/omarchy-tiling", "on"), True, notes.append, FakePopen(0)) is True
     assert notes == []
-    popen = FakePopen(1, "starting\nGNOME Shell hasn't loaded Forge yet\n\n")
+    popen = FakePopen(1, "\nGNOME Shell hasn't loaded Forge yet\n  at foo.js:1\nTraceback...\n\n")
     assert run_command(("/lb/omarchy-tiling", "on"), True, notes.append, popen) is False
     assert popen.calls[0][1]["stderr"] is subprocess.PIPE
     assert notes == ["omarchy-tiling on failed: GNOME Shell hasn't loaded Forge yet"]
@@ -93,3 +93,12 @@ def test_forge_rule_with_nothing_existing(tmp_path):
     user = tmp_path / "windows.json"
     assert ensure_float_rule(str(user), str(tmp_path / "missing.json")) is True
     assert json.loads(user.read_text()) == {"overrides": [{"wmClass": "dev.spark.Launcher", "mode": "float"}]}
+
+
+def test_forge_rule_idempotent_on_existing_user_file(tmp_path):
+    user = tmp_path / "windows.json"
+    user.write_text(json.dumps({"overrides": []}))
+    assert ensure_float_rule(str(user), str(tmp_path / "missing.json")) is True
+    first = user.read_text()
+    assert ensure_float_rule(str(user), str(tmp_path / "missing.json")) is False
+    assert user.read_text() == first

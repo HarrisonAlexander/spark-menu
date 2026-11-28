@@ -5,7 +5,7 @@ Keyboard-driven menus for the DGX Spark's GNOME desktop, after Omarchy's
 shortcut (GNOME, Forge tiling, custom, dock), grouped and searchable, and
 lets you change them.
 
-    bash install.sh            # ~/.local/bin/spark-menu + SUPER+K (no autostart)
+    bash install.sh            # ~/.local/bin/spark-menu + SUPER+K + SUPER+SPACE (no autostart)
     spark-menu keys            # window   (or SUPER+K, or `omarchy-tiling keys`)
     spark-menu keys --print    # terminal
     spark-menu launch          # SUPER+SPACE launcher: Apps, Keybindings, Tiling, System
@@ -30,7 +30,7 @@ GNOME's default for that shortcut.
 
 Launcher (`SUPER+SPACE`): type to search every app and action; ↑/↓ and Enter;
 Backspace on an empty search goes back; Esc or a click outside closes it.
-Log out / Reboot / Shut down ask first. `install.sh` moves GNOME's
+Log out / Suspend / Reboot / Shut down ask first. `install.sh` moves GNOME's
 keyboard-layout switch off `SUPER+SPACE` (the layout key still works) and
 adds a Forge float rule (`~/.config/forge/config/windows.json`, backup
 `*.pre-spark-menu`) so the launcher is never tiled.

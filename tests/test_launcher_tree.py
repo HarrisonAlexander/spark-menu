@@ -1,6 +1,6 @@
 from spark_menu.launcher.actions import Commands, find_commands, resolve, tiling_state
 from spark_menu.launcher.items import (
-    LOGOUT_CONFIRM, REBOOT_CONFIRM, SHUTDOWN_CONFIRM, AppData, Item, build_tree,
+    LOGOUT_CONFIRM, REBOOT_CONFIRM, SHUTDOWN_CONFIRM, SUSPEND_CONFIRM, AppData, Item, build_tree,
 )
 
 CMDS = Commands("/home/h/.local/bin/spark-menu", "/home/h/.local/bin/omarchy-tiling")
@@ -80,7 +80,8 @@ def test_system_actions_and_confirms():
     assert system["system.logout"].command == ("gnome-session-quit", "--logout", "--no-prompt")
     assert system["system.reboot"].command == ("systemctl", "reboot")
     assert system["system.shutdown"].command == ("systemctl", "poweroff")
-    assert system["system.lock"].confirm is None and system["system.suspend"].confirm is None
+    assert system["system.lock"].confirm is None
+    assert system["system.suspend"].confirm == SUSPEND_CONFIRM and "RustDesk" in SUSPEND_CONFIRM
     assert system["system.logout"].confirm == LOGOUT_CONFIRM == "Log out? Enter = yes, Esc = no."
     assert system["system.reboot"].confirm == REBOOT_CONFIRM == "Reboot the Spark? Enter = yes, Esc = no."
     assert system["system.shutdown"].confirm == SHUTDOWN_CONFIRM
