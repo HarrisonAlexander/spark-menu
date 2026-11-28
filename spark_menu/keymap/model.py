@@ -21,6 +21,14 @@ _KEY_NAMES = {
     "minus": "-", "equal": "=", "plus": "+", "period": ".", "Period": ".", "comma": ",",
     "slash": "/", "backslash": "\\", "semicolon": ";", "apostrophe": "'",
     "grave": "`", "Above_Tab": "`", "bracketleft": "[", "bracketright": "]",
+    "XF86AudioRaiseVolume": "VOLUME UP", "XF86AudioLowerVolume": "VOLUME DOWN",
+    "XF86AudioMute": "MUTE", "XF86AudioMicMute": "MIC MUTE", "XF86AudioPlay": "PLAY",
+    "XF86AudioPause": "PAUSE", "XF86AudioStop": "STOP", "XF86AudioNext": "NEXT TRACK",
+    "XF86AudioPrev": "PREVIOUS TRACK", "XF86MonBrightnessUp": "BRIGHTNESS UP",
+    "XF86MonBrightnessDown": "BRIGHTNESS DOWN", "XF86Calculator": "CALCULATOR",
+    "XF86WWW": "WWW", "XF86Mail": "MAIL", "XF86Search": "SEARCH", "XF86Explorer": "FILES",
+    "XF86PowerOff": "POWER", "XF86Eject": "EJECT", "XF86ScreenSaver": "LOCK",
+    "XF86Keyboard": "KEYBOARD",
 }
 
 

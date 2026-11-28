@@ -138,6 +138,7 @@ _PATTERNS: list[tuple[str, re.Pattern, str, str]] = [
     ("mutter", re.compile(r"switch-to-session-(\d+)"), "Switch to virtual terminal {n}", _S),
 ]
 
+_MEDIA_VARIANTS = {"-static": "", "-quiet": " (quiet)", "-precise": " (fine)"}
 _DEFAULT_GROUP = {"forge": _T, "media": _S, "custom": "Custom"}
 
 
@@ -152,6 +153,16 @@ def describe(source: str, key: str, name: Optional[str] = None) -> tuple[str, st
     known = CATALOG.get((source, key))
     if known:
         return known
+    if source == "media":
+        base, labels, stripped = key, "", True
+        while stripped:  # real keys chain suffixes, e.g. volume-up-quiet-static
+            stripped = False
+            for suffix, label in _MEDIA_VARIANTS.items():
+                if base.endswith(suffix):
+                    base, labels, stripped = base[:-len(suffix)], label + labels, True
+        variant = CATALOG.get((source, base)) if base != key else None
+        if variant:
+            return (variant[0] + labels, variant[1])
     for src, pattern, template, group in _PATTERNS:
         match = pattern.fullmatch(key)
         if src == source and match:

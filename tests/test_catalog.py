@@ -33,3 +33,20 @@ def test_unknown_keys_fall_back():
 
 def test_humanize():
     assert humanize("move-to-monitor-left") == "Move to monitor left"
+
+
+def test_media_variants_use_base_description():
+    assert describe("media", "volume-up-static") == ("Volume up", "System")
+    assert describe("media", "volume-down-quiet") == ("Volume down (quiet)", "System")
+    assert describe("media", "volume-up-precise") == ("Volume up (fine)", "System")
+    assert describe("media", "mic-mute-static") == ("Mute microphone", "System")
+
+
+def test_media_variant_with_unknown_base_falls_back():
+    assert describe("media", "bogus-static") == ("Bogus static", "System")
+    assert describe("wm", "volume-up-static") == ("Volume up static", "Other")
+
+
+def test_media_chained_variant_suffixes():
+    assert describe("media", "volume-up-quiet-static") == ("Volume up (quiet)", "System")
+    assert describe("media", "volume-down-precise-static") == ("Volume down (fine)", "System")
