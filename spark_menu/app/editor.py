@@ -53,6 +53,8 @@ class ComboEditor(Gtk.Box):
         self.mode: Optional[str] = None  # "set" | "add" while capturing
         self.check = SaveCheck((), (), ())
         self._rows: list[Gtk.Widget] = []
+        self._inhibited: Optional[Gdk.Toplevel] = None
+        self._typed_mode = "set"  # how typed text applies if capture ended by focusing the type-it row
 
         self.list_group = Adw.PreferencesGroup(title="Keys")
         self.append(self.list_group)
@@ -63,7 +65,7 @@ class ComboEditor(Gtk.Box):
         self.add_btn = Gtk.Button(label="Add another combo", visible=not single)
         self.add_btn.connect("clicked", lambda *_: self.start_capture("add"))
         clear_btn = Gtk.Button(label="Clear")
-        clear_btn.connect("clicked", lambda *_: self._replace([]))
+        clear_btn.connect("clicked", lambda *_: self._clear())
         for button in (self.set_btn, self.add_btn, clear_btn):
             buttons.append(button)
         self.append(buttons)
@@ -75,6 +77,9 @@ class ComboEditor(Gtk.Box):
         self.typed = Adw.EntryRow(title="Or type it — e.g. super+shift+left", show_apply_button=True)
         self.typed.connect("changed", self._on_typed_changed)
         self.typed.connect("apply", lambda *_: self.commit_typed())
+        focus = Gtk.EventControllerFocus()
+        focus.connect("enter", lambda *_: self._on_typed_focus())
+        self.typed.add_controller(focus)
         typed_group.add(self.typed)
         self.append(typed_group)
 
@@ -86,22 +91,41 @@ class ComboEditor(Gtk.Box):
     # -- capture ---------------------------------------------------------
     def start_capture(self, mode: str) -> None:
         self.mode = mode
+        self._typed_mode = "set"
         self.capture_label.set_label("Press the keys now…  Esc cancels, Backspace clears.\n"
                                      "If a key does something else instead, type it below.")
         self.capture_label.set_visible(True)
         self.set_btn.grab_focus()
-        surface = self._surface()
-        if surface is not None:
-            surface.inhibit_system_shortcuts(None)
+        if self._inhibited is None:
+            surface = self._surface()
+            if surface is not None:
+                surface.inhibit_system_shortcuts(None)
+                self._inhibited = surface
 
     def stop_capture(self) -> None:
-        if self.mode is None:
-            return
         self.mode = None
         self.capture_label.set_visible(False)
-        surface = self._surface()
+        surface, self._inhibited = self._inhibited, None
         if surface is not None:
             surface.restore_system_shortcuts()
+
+    def _on_typed_focus(self) -> None:
+        if self.mode is not None:
+            self._typed_mode = self.mode
+            self.stop_capture()
+
+    def _typed_has_focus(self) -> bool:
+        root = self.get_root()
+        focus = root.get_focus() if root is not None else None
+        return focus is not None and (focus is self.typed or focus.is_ancestor(self.typed))
+
+    def _clear(self) -> None:
+        self.stop_capture()
+        self._replace([])
+
+    @property
+    def has_pending_combo(self) -> bool:
+        return self._typed_accel() is not None
 
     def _surface(self) -> Optional[Gdk.Toplevel]:
         root = self.get_root()
@@ -109,7 +133,7 @@ class ComboEditor(Gtk.Box):
         return surface if isinstance(surface, Gdk.Toplevel) else None
 
     def handle_key(self, keyval: int, keycode: int, state: Gdk.ModifierType) -> bool:
-        if self.mode is None:
+        if self.mode is None or self._typed_has_focus():
             return False
         bare = not (state & _MOD_MASK)
         if keyval == Gdk.KEY_Escape and bare:
@@ -140,16 +164,30 @@ class ComboEditor(Gtk.Box):
             row.add_css_class("error")
         else:
             row.remove_css_class("error")
+        self._update_check()
         self.on_change()
+
+    def _prospective(self) -> list[str]:
+        """The combos as they would be if the typed text were applied now."""
+        typed = self._typed_accel()
+        if not typed:
+            return list(self.accels)
+        mode = self.mode or self._typed_mode
+        if self.single or mode != "add":
+            return [typed]
+        if normalize(typed) in {normalize(a) for a in self.accels}:
+            return list(self.accels)
+        return self.accels + [typed]
 
     def commit_typed(self) -> list[str]:
         """Apply valid typed text (adds if capturing in add mode, else replaces); return the combos."""
         accel = self._typed_accel()
         if accel:
-            mode = "add" if self.mode == "add" else "set"
+            mode = "add" if (self.mode or self._typed_mode) == "add" else "set"
             self.stop_capture()
             self.typed.set_text("")
             self._take(accel, mode)
+            self._typed_mode = "set"
         return list(self.accels)
 
     # -- state -----------------------------------------------------------
@@ -164,6 +202,7 @@ class ComboEditor(Gtk.Box):
         self._refresh()
 
     def _remove(self, accel: str) -> None:
+        self.stop_capture()
         self._replace([a for a in self.accels if a != accel])
 
     def can_save(self) -> bool:
@@ -186,7 +225,12 @@ class ComboEditor(Gtk.Box):
             self.list_group.add(row)
             self._rows.append(row)
 
-        self.check = check_all(self.entries, self.entry, self.accels)
+        self._update_check()
+        if notify:
+            self.on_change()
+
+    def _update_check(self) -> None:
+        self.check = check_all(self.entries, self.entry, self._prospective())
         lines = []
         for c in self.check.blocked:
             lines.append(f"✖ {accel_to_display(c.accel)} is used by “{c.other.description}” (locked). Pick another combo.")
@@ -202,8 +246,6 @@ class ComboEditor(Gtk.Box):
             self.clash_label.add_css_class("error")
         else:
             self.clash_label.remove_css_class("error")
-        if notify:
-            self.on_change()
 
 
 def _frame(dialog: Adw.Dialog, save_btn: Gtk.Button, page: Gtk.Widget) -> None:
@@ -275,6 +317,8 @@ class EditDialog(Adw.Dialog):
 
     def _save(self) -> None:
         accels = self.editor.commit_typed()
+        if self.editor.check.blocked:
+            return
         name = self.name_row.get_text().strip() if self.custom else None
         command = self.command_row.get_text().strip() if self.custom else None
         self._on_save(self, self.entry, accels, name, command)
@@ -307,13 +351,13 @@ class AddDialog(Adw.Dialog):
         return self.editor.handle_key(keyval, keycode, state)
 
     def _update(self) -> None:
-        has_combo = bool(self.editor.accels) or (self.editor._typed_accel() is not None)
+        has_combo = bool(self.editor.accels) or self.editor.has_pending_combo
         self.save_btn.set_sensitive(
             self.editor.can_save() and has_combo
             and bool(self.name_row.get_text().strip()) and bool(self.command_row.get_text().strip()))
 
     def _save(self) -> None:
         accels = self.editor.commit_typed()
-        if not accels:
+        if not accels or self.editor.check.blocked:
             return
         self._on_save(self, self.name_row.get_text().strip(), self.command_row.get_text().strip(), accels[0])
