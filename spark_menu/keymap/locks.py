@@ -27,7 +27,7 @@ def read_borrowed(path: str = SNAPSHOT_FILE) -> Borrowed:
     try:
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError, ValueError):
         return None
     pairs = set()
     for line in text.splitlines():

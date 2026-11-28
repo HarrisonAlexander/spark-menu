@@ -55,6 +55,20 @@ def normalize(accel: str) -> str:
     return "".join(f"<{m}>" for m in mods) + rest.lower()
 
 
+_BARE_OK = re.compile(r"f([1-9]|1[0-9]|2[0-4])|xf86.*|print|pause|scroll_lock|menu")
+
+
+def is_bindable(accel: str) -> bool:
+    """Safe to bind: has Super/Control/Alt, or is a key that isn't typed (F-keys, media keys, Print...)."""
+    norm = normalize(accel)
+    if not norm:
+        return False
+    mods, _, key = norm.rpartition(">")
+    if any(m in mods for m in ("<Super", "<Control", "<Alt")):
+        return True
+    return _BARE_OK.fullmatch(key.lower()) is not None
+
+
 def _key_name(token: str, is_valid_key: Optional[Callable[[str], bool]]) -> Optional[str]:
     if token in _SYMBOLS:
         return _SYMBOLS[token]
@@ -99,4 +113,5 @@ def parse_typed(text: str, is_valid_key: Optional[Callable[[str], bool]] = None)
     if key is None:
         return None
     mods.sort(key=_GTK_ORDER.index)
-    return "".join(f"<{m}>" for m in mods) + key
+    result = "".join(f"<{m}>" for m in mods) + key
+    return result if is_bindable(result) else None

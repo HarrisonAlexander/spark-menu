@@ -102,13 +102,17 @@ class Writer:
         done = []
         try:
             for owner, drop in removals.values():
+                done.append(owner)  # before the write: restoring an unchanged owner is harmless
                 self.set_accels(owner, [a for a in owner.accels if normalize(a) not in drop])
-                done.append(owner)
             apply()
-        except WriteError:
+        except Exception as exc:
+            failed = []
             for owner in reversed(done):
                 try:
                     self.set_accels(owner, list(owner.accels))
-                except WriteError:
-                    pass
+                except Exception:
+                    failed.append(owner.description)
+            if failed:
+                raise WriteError("Couldn't restore " + ", ".join(failed)
+                                 + "; those shortcuts may be left changed. Check them in the list.") from exc
             raise

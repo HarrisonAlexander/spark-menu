@@ -137,3 +137,23 @@ def test_load_reads_snapshot_only_when_tiling_on(tmp_path):
     assert tiling_on is True and entries[0].lock == BORROWED_LOCK
     entries, _, _ = load(fake_runner(table), str(state), str(tmp_path / "missing"))
     assert entries[0].lock == BORROWED_LOCK
+
+
+def test_locks_follow_pending_restore_not_forge(tmp_path):
+    from spark_menu.keymap.model import restore_pending
+    table = {
+        ("list-recursively", WM): f"{WM} close ['<Super>w']",
+        ("get", "org.gnome.shell", "enabled-extensions"): "['other@ext']",  # Forge disabled
+    }
+    state = tmp_path / "active"
+    snap = tmp_path / "snap"
+    snap.write_text(f"{WM}\tclose\t['<Alt>F4']\n")
+    assert restore_pending(str(state)) is False
+    state.write_text("")
+    assert restore_pending(str(state)) is True
+    entries, _, tiling_on = load(fake_runner(table), str(state), str(snap))
+    assert tiling_on is False
+    assert entries[0].lock == BORROWED_LOCK
+    state.unlink()
+    entries, _, _ = load(fake_runner(table), str(state), str(snap))
+    assert entries[0].lock is None

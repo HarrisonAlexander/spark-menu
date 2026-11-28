@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 from typing import Optional
 
 from .catalog import GROUP_ORDER, describe
@@ -85,7 +86,16 @@ def accel_to_display(accel: str) -> str:
     return " + ".join([*mods, key])
 
 
-def build_entries(raws: list[Raw], tiling_on: bool, borrowed: Borrowed = frozenset()) -> list[Entry]:
+def restore_pending(state_file: str = STATE_FILE) -> bool:
+    """omarchy-tiling's `off` will restore its snapshot (marker file exists), whether or not Forge is enabled."""
+    return os.path.exists(state_file)
+
+
+def build_entries(raws: list[Raw], tiling_on: bool, borrowed: Borrowed = frozenset(),
+                  locks_on: Optional[bool] = None) -> list[Entry]:
+    """locks_on: lock the borrowed GNOME keys (defaults to tiling_on); tiling_on only drives Forge's `active`."""
+    if locks_on is None:
+        locks_on = tiling_on
     entries = []
     for raw in raws:
         description, group = describe(raw.source, raw.key, raw.name)
@@ -98,7 +108,7 @@ def build_entries(raws: list[Raw], tiling_on: bool, borrowed: Borrowed = frozens
             key=raw.key,
             active=tiling_on or raw.source != "forge",
             schema=raw.schema,
-            lock=lock_reason(raw.source, raw.schema, raw.key, tiling_on, borrowed),
+            lock=lock_reason(raw.source, raw.schema, raw.key, locks_on, borrowed),
             name=raw.name,
             command=raw.command,
         ))
@@ -132,5 +142,6 @@ def load(run: Runner = gsettings_runner, state_file: str = STATE_FILE,
          snapshot_file: str = SNAPSHOT_FILE) -> tuple[list[Entry], list[str], bool]:
     raws, notes = read_all(run)
     tiling_on = tiling_active(run, state_file)
-    borrowed = read_borrowed(snapshot_file) if tiling_on else frozenset()
-    return build_entries(raws, tiling_on, borrowed), notes, tiling_on
+    pending = restore_pending(state_file)
+    borrowed = read_borrowed(snapshot_file) if pending else frozenset()
+    return build_entries(raws, tiling_on, borrowed, locks_on=pending), notes, tiling_on

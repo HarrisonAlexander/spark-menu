@@ -130,3 +130,42 @@ def test_take_over_rolls_back_when_apply_fails():
     with pytest.raises(WriteError, match="boom"):
         Writer(fake).take_over([Clash("editable", close_entry(), "<Super>w")], boom)
     assert fake.values[(WM, "close")] == "['<Super>w', '<Alt>F4']"
+
+
+def test_take_over_rolls_back_on_any_exception():
+    fake = FakeGSettings({(WM, "close"): "['<Super>w', '<Alt>F4']"})
+
+    def boom():
+        raise ValueError("bad")
+
+    with pytest.raises(ValueError, match="bad"):
+        Writer(fake).take_over([Clash("editable", close_entry(), "<Super>w")], boom)
+    assert fake.values[(WM, "close")] == "['<Super>w', '<Alt>F4']"
+
+
+def test_take_over_restores_owner_whose_write_fails_readback():
+    fake = FakeGSettings({(WM, "close"): "['<Super>w', '<Alt>F4']"}, ignore={(WM, "close")})
+    fake.values[(WM, "close")] = "['<Super>w', '<Alt>F4']"
+    with pytest.raises(WriteError):
+        Writer(fake).take_over([Clash("editable", close_entry(), "<Super>w")], lambda: None)
+    # the failed write was followed by a restore attempt
+    assert [c for c in fake.calls if c[0] == "set"] == [
+        ["set", WM, "close", "['<Alt>F4']"], ["set", WM, "close", "['<Super>w', '<Alt>F4']"]]
+
+
+def test_take_over_reports_failed_restore():
+    class Flaky(FakeGSettings):
+        def __call__(self, args):
+            if args[0] == "set" and "<Super>w" in args[3]:
+                return None  # restore fails
+            return super().__call__(args)
+
+    fake = Flaky({(WM, "close"): "['<Super>w', '<Alt>F4']"})
+
+    def boom():
+        raise WriteError("boom")
+
+    with pytest.raises(WriteError, match="Close window") as info:
+        Writer(fake).take_over([Clash("editable", close_entry(), "<Super>w")], boom)
+    assert "may be left changed" in str(info.value)
+    assert isinstance(info.value.__cause__, WriteError) and "boom" in str(info.value.__cause__)

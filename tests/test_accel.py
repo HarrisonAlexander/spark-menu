@@ -42,3 +42,20 @@ def test_parse_typed_bad():
 def test_parse_typed_uses_validator_for_other_names():
     assert parse_typed("super+XF86AudioMute", is_valid_key=lambda k: k == "XF86AudioMute") == "<Super>XF86AudioMute"
     assert parse_typed("super+XF86AudioMute") is None
+
+
+def test_is_bindable():
+    from spark_menu.keymap.accel import is_bindable
+    for ok in ["<Super>w", "<Control>a", "<Alt>x", "<Shift><Super>w", "F5", "F24", "<Shift>F1",
+               "XF86AudioMute", "xf86audioplay", "Print", "Pause", "Scroll_Lock", "Menu", "<Primary>d"]:
+        assert is_bindable(ok), ok
+    for bad in ["w", "<Shift>w", "space", "Return", "F25", "Escape", "1", ""]:
+        assert not is_bindable(bad), bad
+
+
+def test_parse_typed_rejects_bare_keys():
+    assert parse_typed("w") is None
+    assert parse_typed("shift+w") is None
+    assert parse_typed("f5") == "F5"
+    assert parse_typed("print") == "Print"
+    assert parse_typed("super+w") == "<Super>w"

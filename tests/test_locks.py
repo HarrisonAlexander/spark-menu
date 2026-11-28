@@ -48,3 +48,9 @@ def test_missing_snapshot_locks_all_gnome_keys_when_on():
         assert lock_reason(source, schema, "anything", True, None) == BORROWED_LOCK
     assert lock_reason("custom", f"{CUSTOM_SCHEMA}:{VOX}", VOX, True, None) is None
     assert lock_reason("wm", WM, "close", False, None) is None
+
+
+def test_read_borrowed_fails_closed_on_bad_bytes(tmp_path):
+    snap = tmp_path / "snap"
+    snap.write_bytes(b"org.gnome.mutter\tkey\t\xff\xfe\x80\n")
+    assert read_borrowed(str(snap)) is None
