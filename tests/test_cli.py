@@ -1,0 +1,45 @@
+import io
+import subprocess
+import sys
+from pathlib import Path
+
+from spark_menu.cli import print_cheatsheet
+from spark_menu.keymap.model import build_entries
+from spark_menu.keymap.sources import Raw
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_print_cheatsheet_format():
+    entries = build_entries(
+        [
+            Raw("forge", "window-swap-left", ("<Shift><Super>Left",)),
+            Raw("wm", "close", ("<Super>w", "<Alt>F4")),
+        ],
+        tiling_on=False,
+    )
+    out = io.StringIO()
+    print_cheatsheet(entries, ["Some note"], False, out)
+    text = out.getvalue()
+    assert text.splitlines()[0] == "Tiling: OFF"
+    assert "== Tiling ==" in text
+    assert "== Windows ==" in text
+    assert "Swap window left" in text and "SUPER + SHIFT + ←" in text and "(tiling off)" in text
+    assert "SUPER + W  |  ALT + F4" in text
+    assert text.rstrip().endswith("note: Some note")
+
+
+def test_bin_print_runs_against_live_gsettings():
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "bin" / "spark-menu"), "keys", "--print"],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.startswith("Tiling: ")
+    assert "== Windows ==" in proc.stdout
+
+
+def test_usage_error_exit_code():
+    proc = subprocess.run([sys.executable, str(ROOT / "bin" / "spark-menu"), "bogus"],
+                          capture_output=True, text=True, timeout=30)
+    assert proc.returncode == 2
