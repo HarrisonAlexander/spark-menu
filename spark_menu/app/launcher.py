@@ -16,7 +16,7 @@ gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk  # noqa: E402
 
 from ..keymap.sources import FORGE_SCHEMADIR, tiling_active  # noqa: E402
-from ..launcher.actions import find_commands, tiling_state  # noqa: E402
+from ..launcher.actions import DOCK_DIRS, DOCK_UUID, dock_state, find_commands, tiling_state  # noqa: E402
 from ..launcher.confirm import CONFIRM_DELAY, EnterGate  # noqa: E402
 from ..launcher.items import Item, build_tree  # noqa: E402
 from ..launcher.nav import Nav  # noqa: E402
@@ -52,6 +52,12 @@ def _icon(name: str) -> Gtk.Image:
     return image
 
 
+def _dock_state() -> Optional[bool]:
+    shell = Gio.Settings.new("org.gnome.shell")
+    installed = any(os.path.isdir(os.path.join(d, DOCK_UUID)) for d in DOCK_DIRS)
+    return dock_state(installed, list(shell.get_strv("enabled-extensions")), list(shell.get_strv("disabled-extensions")))
+
+
 class LauncherWindow(Gtk.ApplicationWindow):
     def __init__(self, app: "LauncherApp"):
         super().__init__(application=app, decorated=False, title="Spark Menu")
@@ -59,7 +65,7 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self.launcher_app = app
         self.cmds = find_commands()
         tiling = tiling_state(self.cmds, tiling_active, os.path.isdir(os.path.dirname(FORGE_SCHEMADIR)))
-        self.nav = Nav(build_tree(installed_apps(), tiling, self.cmds))
+        self.nav = Nav(build_tree(installed_apps(), tiling, self.cmds, _dock_state()))
         self.pending: Optional[Item] = None
         self.opened_at = time.monotonic()
         self.gate = EnterGate()

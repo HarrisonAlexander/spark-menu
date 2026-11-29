@@ -117,3 +117,25 @@ def test_speaker_toggle_item_only_when_bluetooth_command_exists():
     assert speaker.command == ("/lb/bluetooth", "toggle", "jbl")
     assert speaker.wait is True
     assert {"bluetooth", "speaker", "jbl", "audio"} <= set(speaker.keywords)
+
+
+def test_dock_state():
+    from spark_menu.launcher.actions import DOCK_UUID, dock_state
+    assert dock_state(False, [DOCK_UUID], []) is None
+    assert dock_state(True, [DOCK_UUID], []) is True
+    assert dock_state(True, [DOCK_UUID], [DOCK_UUID]) is False
+    assert dock_state(True, [], []) is False
+
+
+def test_dock_toggle_in_system_group():
+    system = lambda root: [c.id for c in kids(root)["system"].children]
+    assert "system.dock.off" not in system(build_tree(APPS, None, CMDS))
+    on = kids(kids(build_tree(APPS, None, CMDS, dock=True))["system"])["system.dock.off"]
+    assert on.label == "Hide dock" and on.tag == "ON" and on.wait is True
+    assert on.command == ("gnome-extensions", "disable", "ubuntu-dock@ubuntu.com")
+    root = build_tree(APPS, None, CMDS, dock=False)
+    assert system(root)[0] == "system.dock.on"
+    off = kids(kids(root)["system"])["system.dock.on"]
+    assert off.label == "Show dock" and off.tag == "OFF"
+    assert off.command == ("gnome-extensions", "enable", "ubuntu-dock@ubuntu.com")
+    assert {"dock", "toggle"} <= set(off.keywords)

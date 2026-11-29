@@ -45,6 +45,21 @@ def find_commands(which: Callable[[str], Optional[str]] = shutil.which, local_bi
                     resolve("bluetooth", which, local_bin, exists))
 
 
+DOCK_UUID = "ubuntu-dock@ubuntu.com"
+DOCK_DIRS = ("/usr/share/gnome-shell/extensions", os.path.expanduser("~/.local/share/gnome-shell/extensions"))
+
+
+def dock_command(on: bool) -> tuple:
+    return ("gnome-extensions", "enable" if on else "disable", DOCK_UUID)
+
+
+def dock_state(installed: bool, enabled: list[str], disabled: list[str]) -> Optional[bool]:
+    """None = hide the dock toggle; otherwise whether the Ubuntu Dock is ON."""
+    if not installed:
+        return None
+    return DOCK_UUID in enabled and DOCK_UUID not in disabled
+
+
 def tiling_state(cmds: Commands, active: Callable[[], bool], forge_installed: bool) -> Optional[bool]:
     """None = hide the Tiling menu; otherwise whether tiling is ON."""
     if cmds.omarchy_tiling is None or not forge_installed:

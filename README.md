@@ -30,7 +30,8 @@ GNOME's default for that shortcut.
 
 Launcher (`SUPER+SPACE`): type to search every app and action; ↑/↓ and Enter;
 Backspace on an empty search goes back; Esc or a click outside closes it.
-Log out / Suspend / Reboot / Shut down ask first. `install.sh` moves GNOME's
+Log out / Suspend / Reboot / Shut down ask first. System also has
+Show / Hide dock (enables or disables the Ubuntu Dock extension). `install.sh` moves GNOME's
 keyboard-layout switch off `SUPER+SPACE` (the layout key still works) and
 adds a Forge float rule (`~/.config/forge/config/windows.json`, backup
 `*.pre-spark-menu`) so the launcher is never tiled.

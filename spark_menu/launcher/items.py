@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterator, Optional
 
-from .actions import Commands
+from .actions import Commands, dock_command
 
 LOGOUT_CONFIRM = "Log out? Enter = yes, Esc = no."
 REBOOT_CONFIRM = "Reboot the Spark? Enter = yes, Esc = no."
@@ -52,7 +52,7 @@ def _app(a: AppData) -> Item:
                 location="App", app_id=a.id, keywords=tuple(k for k in (a.generic, *a.keywords) if k))
 
 
-def build_tree(apps: list[AppData], tiling: Optional[bool], cmds: Commands) -> Item:
+def build_tree(apps: list[AppData], tiling: Optional[bool], cmds: Commands, dock: Optional[bool] = None) -> Item:
     top = [
         Item("apps", "Apps", "group", icon="view-app-grid-symbolic",
              children=tuple(_app(a) for a in sorted(apps, key=lambda a: a.name.lower()))),
@@ -74,7 +74,13 @@ def build_tree(apps: list[AppData], tiling: Optional[bool], cmds: Commands) -> I
                     location="Tiling", command=cmds.keys)
         top.append(Item("tiling", "Tiling", "group", icon="view-grid-symbolic", tag="ON" if tiling else "OFF",
                         children=(toggle, keys)))
-    system = (
+    system = ()
+    if dock is not None:
+        system += (Item(f"system.dock.{'off' if dock else 'on'}", "Hide dock" if dock else "Show dock", "action",
+                        icon="view-app-grid-symbolic", tag="ON" if dock else "OFF", location="System",
+                        command=dock_command(not dock), wait=True,
+                        keywords=("dock", "ubuntu dock", "dash", "taskbar", "panel", "toggle")),)
+    system += (
         Item("system.lock", "Lock", "action", icon="system-lock-screen-symbolic", location="System",
              command=("loginctl", "lock-session")),
         Item("system.suspend", "Suspend", "action", icon="weather-clear-night-symbolic", location="System",
