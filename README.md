@@ -396,6 +396,7 @@ dock toggles), compute the state in `app/launcher.py` and pass it into
 | `SUPER+SPACE` switches keyboard layout instead | run `install.sh` again |
 | Shortcuts vanished after `spark-tiles off` | they were added while tiling was ON; run `install.sh` again with tiling OFF |
 | Launcher opens tiled instead of full-screen | Forge float rule missing: run `install.sh`, or check `~/.config/forge/config/windows.json` for `dev.spark.Launcher` |
+| Tiling keys (`SUPER+J`, `SUPER+arrows`) do nothing while tiling is ON | that workspace is set to floating (Forge `workspace-skip-tile`, e.g. `'0'` = workspace 1); it's not a shortcut, so it won't show here. Clear it: `gsettings --schemadir ~/.local/share/gnome-shell/extensions/forge@jmmaranan.com/schemas set org.gnome.shell.extensions.forge workspace-skip-tile "''"`. `spark-tiles` no longer binds the toggle that set it (`SUPER+L`, removed 2026-11-30) |
 | A row won't open the editor | it's locked; hover the 🔒. Turn tiling off for borrowed GNOME keys |
 | "GTK 4 / libadwaita unavailable" | `sudo apt-get install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1` |
 | A toggle seems to do nothing | look for the desktop notification; it carries the command's error |
