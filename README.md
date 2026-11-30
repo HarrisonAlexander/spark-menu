@@ -24,7 +24,7 @@ app, and it exits when you close it.
 5. [Locks: what you can't edit, and why](#locks-what-you-cant-edit-and-why)
 6. [Clashes](#clashes)
 7. [Terminal cheat sheet](#terminal-cheat-sheet)
-8. [How it fits with omarchy-tiling and Forge](#how-it-fits-with-omarchy-tiling-and-forge)
+8. [How it fits with spark-tiles and Forge](#how-it-fits-with-spark-tiles-and-forge)
 9. [What install.sh changes](#what-installsh-changes)
 10. [Uninstall](#uninstall)
 11. [Code layout](#code-layout)
@@ -47,9 +47,9 @@ bash ~/projects/spark-menu/install.sh
 
 `install.sh` is safe to run again; every step checks before it changes anything.
 
-> If Omarchy tiling is **ON** when you install, `install.sh` warns you: tiling's
-> saved snapshot predates the new shortcuts, so `omarchy-tiling off` would
-> remove them. Run `omarchy-tiling off`, then `install.sh` again.
+> If Spark Tiles is **ON** when you install, `install.sh` warns you: tiling's
+> saved snapshot predates the new shortcuts, so `spark-tiles off` would
+> remove them. Run `spark-tiles off`, then `install.sh` again.
 
 `~/.local/bin/spark-menu` is a **symlink** into the repo, so edits to the code
 take effect on the next key press with no reinstall.
@@ -65,7 +65,7 @@ A centred menu box over a dimmed, full-screen backdrop. The top level is:
 | **Apps** › | Every app GNOME's app grid shows, A→Z, with icons | always |
 | **Keybindings** `SUPER+K` | Opens the keybindings window | always |
 | **JBL speaker: connect / disconnect** `SUPER+B` | Runs `bluetooth toggle jbl` | when a `bluetooth` command exists (PATH or `~/.local/bin`) |
-| **Tiling** › `ON`/`OFF` | *Turn tiling on* / *Turn tiling off* (runs `omarchy-tiling on/off`) and *Tiling keys* | when `omarchy-tiling` and the Forge extension are both installed |
+| **Tiling** › `ON`/`OFF` | *Turn tiling on* / *Turn tiling off* (runs `spark-tiles on/off`) and *Tiling keys* | when `spark-tiles` and the Forge extension are both installed |
 | **System** › | Dock toggle, Lock, Suspend, Log out, Reboot, Shut down | always |
 
 ### System
@@ -214,16 +214,16 @@ Rows with 🔒 can't be edited. Hover the lock for the reason.
 
 | Lock text | Which rows | Why |
 |---|---|---|
-| *Tiling key — managed by omarchy-tiling* | every Forge row | `omarchy-tiling` sets them; edit them there |
+| *Tiling key — managed by spark-tiles* | every Forge row | `spark-tiles` sets them; edit them there |
 | *Set by Ubuntu Dock* | dock `app-hotkey-N` rows | the dock owns them |
-| *Set by tiling* | the Omarchy terminal shortcut (`SUPER+RETURN`) | `omarchy-tiling` owns it, always |
-| *Set by tiling — turn tiling off to edit* | GNOME keys that `omarchy-tiling` borrowed | while tiling is ON, `omarchy-tiling off` would restore its snapshot and undo your edit |
+| *Set by tiling* | the Spark Tiles terminal shortcut (`SUPER+RETURN`) | `spark-tiles` owns it, always |
+| *Set by tiling — turn tiling off to edit* | GNOME keys that `spark-tiles` borrowed | while tiling is ON, `spark-tiles off` would restore its snapshot and undo your edit |
 | *Turn tiling off to add or delete shortcuts* | the **+** button and *Delete shortcut* | same reason: the custom-shortcut list is in the snapshot |
 
-"While tiling is ON" strictly means *while `omarchy-tiling` has a restore
-pending* (its marker `~/.local/state/omarchy-tiling/active` exists), even if
+"While tiling is ON" strictly means *while `spark-tiles` has a restore
+pending* (its marker `~/.local/state/spark-tiles/active` exists), even if
 Forge itself is disabled. The borrowed keys are read from
-`~/.local/state/omarchy-tiling/gnome-settings.snapshot`; if that can't be read,
+`~/.local/state/spark-tiles/gnome-settings.snapshot`; if that can't be read,
 every GNOME key is locked to be safe.
 
 ---
@@ -260,18 +260,18 @@ and if GTK 4 / libadwaita are missing they point you to `--print`.
 
 ---
 
-## How it fits with omarchy-tiling and Forge
+## How it fits with spark-tiles and Forge
 
-Spark Menu is the companion to `omarchy-tiling` (Forge-based Omarchy-style
+Spark Menu is the companion to `spark-tiles` (Spark Tiles, github.com/HarrisonAlexander/spark-tiles; Forge-based Omarchy-style
 tiling on GNOME):
 
-- `omarchy-tiling keys` opens the keybindings window.
+- `spark-tiles keys` opens the keybindings window.
 - The launcher's **Tiling** group turns tiling on and off and shows its keys.
 - The launcher sets its window class to `dev.spark.Launcher`, and `install.sh`
   adds a Forge float rule for it so the overlay is never tiled.
-- The editor respects every key `omarchy-tiling` owns (see [Locks](#locks-what-you-cant-edit-and-why)).
+- The editor respects every key `spark-tiles` owns (see [Locks](#locks-what-you-cant-edit-and-why)).
 
-None of this is required: without `omarchy-tiling` the Tiling group just isn't
+None of this is required: without `spark-tiles` the Tiling group just isn't
 shown, and without Forge its rows and the float rule are skipped.
 
 ---
@@ -394,7 +394,7 @@ dock toggles), compute the state in `app/launcher.py` and pass it into
 | Symptom | Fix |
 |---|---|
 | `SUPER+SPACE` switches keyboard layout instead | run `install.sh` again |
-| Shortcuts vanished after `omarchy-tiling off` | they were added while tiling was ON; run `install.sh` again with tiling OFF |
+| Shortcuts vanished after `spark-tiles off` | they were added while tiling was ON; run `install.sh` again with tiling OFF |
 | Launcher opens tiled instead of full-screen | Forge float rule missing: run `install.sh`, or check `~/.config/forge/config/windows.json` for `dev.spark.Launcher` |
 | A row won't open the editor | it's locked; hover the 🔒. Turn tiling off for borrowed GNOME keys |
 | "GTK 4 / libadwaita unavailable" | `sudo apt-get install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1` |

@@ -87,7 +87,7 @@ def accel_to_display(accel: str) -> str:
 
 
 def restore_pending(state_file: str = STATE_FILE) -> bool:
-    """omarchy-tiling's `off` will restore its snapshot (marker file exists), whether or not Forge is enabled."""
+    """spark-tiles's `off` will restore its snapshot (marker file exists), whether or not Forge is enabled."""
     return os.path.exists(state_file)
 
 

@@ -7,8 +7,8 @@ MEDIA=org.gnome.settings-daemon.plugins.media-keys
 WM=org.gnome.desktop.wm.keybindings
 BASE=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings
 
-if [[ -e $HOME/.local/state/omarchy-tiling/active ]]; then
-  echo "warning: Omarchy tiling is ON; its snapshot predates these shortcuts, so \`omarchy-tiling off\` will remove them. Run install.sh again after \`omarchy-tiling off\`." >&2
+if [[ -e $HOME/.local/state/spark-tiles/active ]]; then
+  echo "warning: Spark Tiles is ON; its snapshot predates these shortcuts, so \`spark-tiles off\` will remove them. Run install.sh again after \`spark-tiles off\`." >&2
 fi
 
 chmod +x "$REPO/bin/spark-menu"

@@ -113,7 +113,7 @@ class KeysWindow(Adw.ApplicationWindow):
     # -- loading and showing ----------------------------------------------
     def reload(self) -> None:
         self.entries, self.notes, self.tiling_on = load()
-        self.restore_pending = restore_pending()  # omarchy-tiling `off` will restore its snapshot
+        self.restore_pending = restore_pending()  # spark-tiles `off` will restore its snapshot
         self.status.set_label(f"Tiling: {'ON' if self.tiling_on else 'OFF'}")
         if self.tiling_on:
             self.status.remove_css_class("dim-label")

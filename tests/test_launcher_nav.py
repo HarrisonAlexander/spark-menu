@@ -3,7 +3,7 @@ from spark_menu.launcher.items import AppData, build_tree
 from spark_menu.launcher.nav import Nav
 from spark_menu.launcher.search import search
 
-CMDS = Commands("spark-menu", "omarchy-tiling")
+CMDS = Commands("spark-menu", "spark-tiles")
 APPS = [
     AppData("firefox.desktop", "Firefox", "firefox", "Web Browser", ("internet",)),
     AppData("org.gnome.Nautilus.desktop", "Files", "", "File Manager", ("folder",)),

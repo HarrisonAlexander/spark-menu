@@ -23,7 +23,7 @@ def resolve(name: str, which: Callable[[str], Optional[str]] = shutil.which, loc
 @dataclass(frozen=True)
 class Commands:
     spark_menu: str
-    omarchy_tiling: Optional[str]
+    spark_tiles: Optional[str]
     bluetooth: Optional[str] = None           # ~/.local/bin/bluetooth (JBL speaker toggle)
 
     @property
@@ -31,7 +31,7 @@ class Commands:
         return (self.spark_menu, "keys")
 
     def tiling(self, verb: str) -> tuple:
-        return (self.omarchy_tiling, verb)
+        return (self.spark_tiles, verb)
 
     @property
     def speaker_toggle(self) -> tuple:
@@ -41,7 +41,8 @@ class Commands:
 def find_commands(which: Callable[[str], Optional[str]] = shutil.which, local_bin: str = LOCAL_BIN,
                   exists: Callable[[str], bool] = os.path.exists) -> Commands:
     spark = resolve("spark-menu", which, local_bin, exists) or "spark-menu"
-    return Commands(spark, resolve("omarchy-tiling", which, local_bin, exists),
+    tiles = resolve("spark-tiles", which, local_bin, exists) or resolve("omarchy-tiling", which, local_bin, exists)
+    return Commands(spark, tiles,
                     resolve("bluetooth", which, local_bin, exists))
 
 
@@ -62,6 +63,6 @@ def dock_state(installed: bool, enabled: list[str], disabled: list[str]) -> Opti
 
 def tiling_state(cmds: Commands, active: Callable[[], bool], forge_installed: bool) -> Optional[bool]:
     """None = hide the Tiling menu; otherwise whether tiling is ON."""
-    if cmds.omarchy_tiling is None or not forge_installed:
+    if cmds.spark_tiles is None or not forge_installed:
         return None
     return active()

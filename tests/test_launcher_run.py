@@ -38,15 +38,15 @@ def test_run_detached_without_wait():
 
 def test_wait_success_and_failure_notifies_first_stderr_line():
     notes = []
-    assert run_command(("/lb/omarchy-tiling", "on"), True, notes.append, FakePopen(0)) is True
+    assert run_command(("/lb/spark-tiles", "on"), True, notes.append, FakePopen(0)) is True
     assert notes == []
     popen = FakePopen(1, "\nGNOME Shell hasn't loaded Forge yet\n  at foo.js:1\nTraceback...\n\n")
-    assert run_command(("/lb/omarchy-tiling", "on"), True, notes.append, popen) is False
+    assert run_command(("/lb/spark-tiles", "on"), True, notes.append, popen) is False
     assert popen.calls[0][1]["stderr"] is subprocess.PIPE
-    assert notes == ["omarchy-tiling on failed: GNOME Shell hasn't loaded Forge yet"]
+    assert notes == ["spark-tiles on failed: GNOME Shell hasn't loaded Forge yet"]
     notes.clear()
-    run_command(("/lb/omarchy-tiling", "off"), True, notes.append, FakePopen(3, ""))
-    assert notes == ["omarchy-tiling off failed: exit code 3"]
+    run_command(("/lb/spark-tiles", "off"), True, notes.append, FakePopen(3, ""))
+    assert notes == ["spark-tiles off failed: exit code 3"]
 
 
 def test_spawn_error_and_missing_command():

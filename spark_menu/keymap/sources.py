@@ -16,7 +16,7 @@ Runner = Callable[[list[str]], Optional[str]]
 
 FORGE_UUID = "forge@jmmaranan.com"
 FORGE_SCHEMADIR = os.path.expanduser(f"~/.local/share/gnome-shell/extensions/{FORGE_UUID}/schemas")
-STATE_FILE = os.path.expanduser("~/.local/state/omarchy-tiling/active")
+STATE_FILE = os.path.expanduser("~/.local/state/spark-tiles/active")
 MEDIA_SCHEMA = "org.gnome.settings-daemon.plugins.media-keys"
 CUSTOM_SCHEMA = f"{MEDIA_SCHEMA}.custom-keybinding"
 DOCK_SCHEMA = "org.gnome.shell.extensions.dash-to-dock"

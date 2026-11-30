@@ -3,7 +3,7 @@ from spark_menu.launcher.items import (
     LOGOUT_CONFIRM, REBOOT_CONFIRM, SHUTDOWN_CONFIRM, SUSPEND_CONFIRM, AppData, Item, build_tree,
 )
 
-CMDS = Commands("/home/h/.local/bin/spark-menu", "/home/h/.local/bin/omarchy-tiling")
+CMDS = Commands("/home/h/.local/bin/spark-menu", "/home/h/.local/bin/spark-tiles")
 APPS = [
     AppData("org.gnome.Nautilus.desktop", "Files", "org.gnome.Nautilus", "File Manager", ("folder", "explorer")),
     AppData("firefox.desktop", "Firefox", "firefox", "Web Browser", ("internet", "www")),
@@ -26,7 +26,7 @@ def test_find_commands_and_commands():
     assert cmds == Commands("/lb/spark-menu", None)
     assert find_commands(which=lambda n: None, local_bin="/lb", exists=lambda p: False).spark_menu == "spark-menu"
     assert CMDS.keys == ("/home/h/.local/bin/spark-menu", "keys")
-    assert CMDS.tiling("on") == ("/home/h/.local/bin/omarchy-tiling", "on")
+    assert CMDS.tiling("on") == ("/home/h/.local/bin/spark-tiles", "on")
 
 
 def test_tiling_state():
@@ -63,13 +63,13 @@ def test_apps_sorted_with_keywords():
 def test_tiling_submenu_switches_with_state():
     off = kids(kids(build_tree(APPS, False, CMDS))["tiling"])
     assert list(off) == ["tiling.on", "tiling.keys"]
-    assert off["tiling.on"].command == ("/home/h/.local/bin/omarchy-tiling", "on")
+    assert off["tiling.on"].command == ("/home/h/.local/bin/spark-tiles", "on")
     assert off["tiling.on"].wait is True
     assert off["tiling.on"].location == "Tiling"
     assert off["tiling.keys"].command == ("/home/h/.local/bin/spark-menu", "keys")
     on = kids(kids(build_tree(APPS, True, CMDS))["tiling"])
     assert list(on) == ["tiling.off", "tiling.keys"]
-    assert on["tiling.off"].command == ("/home/h/.local/bin/omarchy-tiling", "off")
+    assert on["tiling.off"].command == ("/home/h/.local/bin/spark-tiles", "off")
 
 
 def test_system_actions_and_confirms():
@@ -108,7 +108,7 @@ def test_find_commands_finds_bluetooth():
 
 def test_speaker_toggle_item_only_when_bluetooth_command_exists():
     assert "speaker" not in kids(build_tree(APPS, None, CMDS))
-    root = build_tree(APPS, False, Commands("/lb/spark-menu", "/lb/omarchy-tiling", "/lb/bluetooth"))
+    root = build_tree(APPS, False, Commands("/lb/spark-menu", "/lb/spark-tiles", "/lb/bluetooth"))
     assert [c.id for c in root.children] == ["apps", "keybindings", "speaker", "tiling", "system"]
     speaker = kids(root)["speaker"]
     assert speaker.kind == "action"
