@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import threading
 import time
 from typing import Optional
@@ -16,6 +17,7 @@ gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk  # noqa: E402
 
 from ..keymap.sources import FORGE_SCHEMADIR, tiling_active  # noqa: E402
+from ..launcher.audio import STEP, clamp, mute_command, read_speaker, read_volume, set_volume_command  # noqa: E402
 from ..launcher.actions import DOCK_DIRS, DOCK_UUID, dock_state, find_commands, tiling_state  # noqa: E402
 from ..launcher.confirm import CONFIRM_DELAY, EnterGate  # noqa: E402
 from ..launcher.items import Item, build_tree  # noqa: E402
@@ -37,6 +39,7 @@ window.spark-launcher { background: alpha(black, 0.35); }
 .launcher-box row { padding: 6px 8px; border-radius: 8px; }
 .launcher-crumb { font-weight: bold; }
 .launcher-confirm { padding: 16px 8px; font-size: 1.1em; }
+.launcher-volume-pct { min-width: 4em; }
 """
 
 
@@ -65,7 +68,12 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self.launcher_app = app
         self.cmds = find_commands()
         tiling = tiling_state(self.cmds, tiling_active, os.path.isdir(os.path.dirname(FORGE_SCHEMADIR)))
-        self.nav = Nav(build_tree(installed_apps(), tiling, self.cmds, _dock_state()))
+        self.volume = read_volume()
+        self.nav = Nav(build_tree(installed_apps(), tiling, self.cmds, _dock_state(),
+                                  read_speaker(self.cmds.bluetooth), self.volume))
+        self.volume_muted = self.volume.muted if self.volume else False
+        self.volume_timer = 0
+        self.volume_target: Optional[int] = None
         self.pending: Optional[Item] = None
         self.opened_at = time.monotonic()
         self.gate = EnterGate()
@@ -102,7 +110,55 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self._focus_search()
 
     # -- display -------------------------------------------------------------
+    def _volume_row(self, item: Item) -> Gtk.ListBoxRow:
+        line = Gtk.Box(spacing=12)
+        line.append(_icon(item.icon))
+        line.append(Gtk.Label(label=item.label, xalign=0))
+        scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, STEP)
+        scale.set_hexpand(True)
+        scale.set_draw_value(False)
+        scale.set_focusable(False)  # Left / Right are handled by the window, typing stays in search
+        scale.set_value(self.volume.percent if self.volume else 0)
+        pct = Gtk.Label(xalign=1, css_classes=["dim-label", "launcher-volume-pct"])
+        line.append(scale)
+        line.append(pct)
+        row = Gtk.ListBoxRow(child=line)
+        row.item, row.scale, row.pct = item, scale, pct
+        self._show_volume(row)
+        scale.connect("value-changed", lambda *_: self._on_volume(row))
+        return row
+
+    def _show_volume(self, row) -> None:
+        value = int(round(row.scale.get_value()))
+        row.pct.set_label("MUTED" if self.volume_muted else f"{value}%")
+
+    def _on_volume(self, row) -> None:
+        self.volume_target = clamp(round(row.scale.get_value()))
+        if self.volume_muted:
+            self.volume_muted = False
+            self._spawn(mute_command(False))
+        self._show_volume(row)
+        if not self.volume_timer:  # at most ~20 wpctl calls a second while dragging
+            self.volume_timer = GLib.timeout_add(50, self._apply_volume)
+
+    def _apply_volume(self) -> bool:
+        self.volume_timer = 0
+        if self.volume_target is not None:
+            self._spawn(set_volume_command(self.volume_target))
+            self.volume_target = None
+        return GLib.SOURCE_REMOVE
+
+    @staticmethod
+    def _spawn(argv: tuple) -> None:
+        try:
+            subprocess.Popen(list(argv), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError as exc:
+            notify_send(f"{argv[0]} failed: {exc.strerror or exc}")
+
     def _row(self, item: Item, searching: bool) -> Gtk.ListBoxRow:
+        if item.kind == "volume":
+            return self._volume_row(item)
         line = Gtk.Box(spacing=12)
         line.append(_icon(item.icon))
         line.append(Gtk.Label(label=item.label, xalign=0, hexpand=True))
@@ -158,6 +214,13 @@ class LauncherWindow(Gtk.ApplicationWindow):
         if keyval == Gdk.KEY_Escape:
             self.close()
             return True
+        if keyval in (Gdk.KEY_Left, Gdk.KEY_Right):
+            row = self.list.get_selected_row()
+            if row is not None and getattr(row, "scale", None) is not None:
+                step = STEP if keyval == Gdk.KEY_Right else -STEP
+                row.scale.set_value(clamp(row.scale.get_value() + step))
+                return True
+            return False
         if keyval in (Gdk.KEY_Down, Gdk.KEY_Up):
             self._move(1 if keyval == Gdk.KEY_Down else -1)
             return True
@@ -187,6 +250,8 @@ class LauncherWindow(Gtk.ApplicationWindow):
 
     # -- actions -------------------------------------------------------------
     def _activate(self, item: Item) -> None:
+        if item.kind == "volume":
+            return  # the slider row: Left / Right or drag; Enter does nothing
         if item.kind == "group":
             self.nav.enter(item)
             self.search.set_text("")
@@ -213,6 +278,7 @@ class LauncherWindow(Gtk.ApplicationWindow):
 
     def _run(self, item: Item) -> None:
         app = self.launcher_app
+        self.do_close_request()  # send a volume change that is still waiting
         self.set_visible(False)
         if item.app_id:
             error = launch(item.app_id, self.get_display().get_app_launch_context())
@@ -230,6 +296,13 @@ class LauncherWindow(Gtk.ApplicationWindow):
 
         threading.Thread(target=work, daemon=False).start()
         self.destroy()
+
+
+    def do_close_request(self) -> bool:
+        if self.volume_timer:
+            GLib.source_remove(self.volume_timer)
+            self._apply_volume()
+        return False
 
 
 class LauncherApp(Adw.Application):

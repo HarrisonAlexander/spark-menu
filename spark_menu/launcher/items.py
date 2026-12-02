@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Iterator, Optional
 
 from .actions import Commands, dock_command
+from .audio import SOUND_SETTINGS, Volume, mute_command
 
 LOGOUT_CONFIRM = "Log out? Enter = yes, Esc = no."
 REBOOT_CONFIRM = "Reboot the Spark? Enter = yes, Esc = no."
@@ -28,7 +29,7 @@ class AppData:
 class Item:
     id: str
     label: str
-    kind: str                                 # "group" | "action"
+    kind: str                                 # "group" | "action" | "volume" (live slider row)
     icon: str = ""
     tag: str = ""                             # right-hand text, e.g. "SUPER+K", "ON"
     location: str = ""                        # shown in search results, e.g. "App", "System"
@@ -52,7 +53,34 @@ def _app(a: AppData) -> Item:
                 location="App", app_id=a.id, keywords=tuple(k for k in (a.generic, *a.keywords) if k))
 
 
-def build_tree(apps: list[AppData], tiling: Optional[bool], cmds: Commands, dock: Optional[bool] = None) -> Item:
+def _speaker(cmds: Commands, connected: Optional[bool]) -> Item:
+    keywords = ("bluetooth", "speaker", "jbl", "audio", "toggle")
+    if connected is None:
+        label, tag, icon = "JBL speaker: connect / disconnect", "SUPER+B", "audio-speakers-symbolic"
+    elif connected:
+        label, tag, icon = "Disconnect JBL speaker", "CONNECTED · SUPER+B", "audio-speakers-symbolic"
+    else:
+        label, tag, icon = "Connect JBL speaker", "OFF · SUPER+B", "bluetooth-disabled-symbolic"
+    return Item("speaker", label, "action", icon=icon, tag=tag, location="Bluetooth",
+                command=cmds.speaker_toggle, wait=True, keywords=keywords)
+
+
+def _volume(volume: Volume) -> Item:
+    icon = "audio-volume-muted-symbolic" if volume.muted else "audio-volume-high-symbolic"
+    slider = Item("system.volume.level", volume.name or "Output", "volume", icon=icon, tag=volume.tag,
+                  location="Volume", keywords=("volume", "sound", "audio", "speaker", "louder", "quieter"))
+    mute = Item(f"system.volume.{'unmute' if volume.muted else 'mute'}",
+                "Unmute" if volume.muted else "Mute", "action",
+                icon="audio-volume-high-symbolic" if volume.muted else "audio-volume-muted-symbolic",
+                location="Volume", command=mute_command(not volume.muted), wait=True,
+                keywords=("volume", "sound", "audio", "silence"))
+    settings = Item("system.volume.settings", "Sound settings", "action", icon="preferences-system-sound-symbolic",
+                    location="Volume", command=SOUND_SETTINGS, keywords=("volume", "audio", "output", "speaker"))
+    return Item("system.volume", "Volume", "group", icon=icon, tag=volume.tag, children=(slider, mute, settings))
+
+
+def build_tree(apps: list[AppData], tiling: Optional[bool], cmds: Commands, dock: Optional[bool] = None,
+               speaker: Optional[bool] = None, volume: Optional[Volume] = None) -> Item:
     top = [
         Item("apps", "Apps", "group", icon="view-app-grid-symbolic",
              children=tuple(_app(a) for a in sorted(apps, key=lambda a: a.name.lower()))),
@@ -60,9 +88,7 @@ def build_tree(apps: list[AppData], tiling: Optional[bool], cmds: Commands, dock
              tag="SUPER+K", location="Spark Menu", command=cmds.keys, keywords=("shortcuts", "keys")),
     ]
     if cmds.bluetooth is not None:
-        top.append(Item("speaker", "JBL speaker: connect / disconnect", "action", icon="audio-speakers-symbolic",
-                        tag="SUPER+B", location="Bluetooth", command=cmds.speaker_toggle, wait=True,
-                        keywords=("bluetooth", "speaker", "jbl", "audio", "toggle")))
+        top.append(_speaker(cmds, speaker))
     if tiling is not None:
         if tiling:
             toggle = Item("tiling.off", "Turn tiling off", "action", icon="view-restore-symbolic",
@@ -75,6 +101,8 @@ def build_tree(apps: list[AppData], tiling: Optional[bool], cmds: Commands, dock
         top.append(Item("tiling", "Tiling", "group", icon="view-grid-symbolic", tag="ON" if tiling else "OFF",
                         children=(toggle, keys)))
     system = ()
+    if volume is not None:
+        system += (_volume(volume),)
     if dock is not None:
         system += (Item(f"system.dock.{'off' if dock else 'on'}", "Hide dock" if dock else "Show dock", "action",
                         icon="view-app-grid-symbolic", tag="ON" if dock else "OFF", location="System",

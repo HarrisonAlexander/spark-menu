@@ -64,14 +64,20 @@ A centred menu box over a dimmed, full-screen backdrop. The top level is:
 |---|---|---|
 | **Apps** › | Every app GNOME's app grid shows, A→Z, with icons | always |
 | **Keybindings** `SUPER+K` | Opens the keybindings window | always |
-| **JBL speaker: connect / disconnect** `SUPER+B` | Runs `bluetooth toggle jbl` | when a `bluetooth` command exists (PATH or `~/.local/bin`) |
+| **Disconnect JBL speaker** `CONNECTED` / **Connect JBL speaker** `OFF` (`SUPER+B`) | Runs `bluetooth toggle jbl` | when a `bluetooth` command exists (PATH or `~/.local/bin`) |
 | **Tiling** › `ON`/`OFF` | *Turn tiling on* / *Turn tiling off* (runs `spark-tiles on/off`) and *Tiling keys* | when `spark-tiles` and the Forge extension are both installed |
-| **System** › | Dock toggle, Lock, Suspend, Log out, Reboot, Shut down | always |
+| **System** › | Volume, Dock toggle, Lock, Suspend, Log out, Reboot, Shut down | always |
+
+The speaker row reads `bluetooth status jbl` each time the launcher opens, so
+it says what Enter will do: *Disconnect JBL speaker* (tag `CONNECTED`) or
+*Connect JBL speaker* (tag `OFF`). If the status can't be read it falls back to
+*JBL speaker: connect / disconnect*.
 
 ### System
 
 | Item | Command | Asks first? |
 |---|---|---|
+| **Volume** › `82%` / `MUTED` | slider, Mute / Unmute, Sound settings (below) | no |
 | **Hide dock** `ON` / **Show dock** `OFF` | `gnome-extensions disable/enable ubuntu-dock@ubuntu.com` | no |
 | Lock | `loginctl lock-session` | no |
 | Suspend | `systemctl suspend` | **yes** |
@@ -84,6 +90,14 @@ The dock item reflects the dock's state when the launcher opens: it says
 `OFF`) while it's disabled. It only appears if the Ubuntu Dock extension is
 installed. Disabling the extension persists across logins and reboots, and the
 dock's own `SUPER+1..9` app hotkeys go away with it.
+
+**Volume** controls the current output (`@DEFAULT_AUDIO_SINK@`, the JBL when
+it's connected) through `wpctl`. Its first row is a live slider named after the
+device: **Left / Right** change it by 5% (or drag it), the launcher stays open,
+and moving it unmutes. Enter on the slider does nothing. *Mute* / *Unmute* runs
+`wpctl set-mute` and *Sound settings* opens `gnome-control-center sound`.
+Typing `volume` in search jumps straight to the slider. The group only appears
+if `wpctl get-volume` works. Volume is capped at 100%.
 
 The Suspend and Shut down prompts remind you the Spark is reached over
 RustDesk: once it's off or asleep, someone may have to press its power button.
@@ -335,6 +349,7 @@ spark_menu/
   launcher/               launcher logic — no GTK, no Gio
     items.py              the menu tree (Apps, Keybindings, speaker, Tiling, System)
     actions.py            finding commands, tiling and dock state
+    audio.py              speaker connected state, output volume read/set/mute
     search.py             ranked search across every action
     nav.py                levels, back, breadcrumb
     confirm.py            the Enter-release / delay gate
